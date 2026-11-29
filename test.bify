@@ -2,10 +2,11 @@ class Foo{
 
 }
 class Secret {
-    public static mut staticValue:int = new Foo();
+    public val i:int = 0; 
 }
 func main() -> int {
-    val arr:int[] = [1,2,3,4];
-    printf("%d", Secret.staticValue);
+    mut s = new Secret();
+    s = null;
+    val a = s.i;
     return 0;
 }

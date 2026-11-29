@@ -22,7 +22,7 @@ public class BinaryOpGen
         {
             TypedValue left = dispatcher.EmitExpression(binaryOp.Left);
             TypedValue right = dispatcher.EmitExpression(binaryOp.Right);
-            return EmitBinary(ctx, op, left, right);
+            return EmitBinary(ctx, op, left, right, binaryOp);
         }
         
     }
@@ -66,10 +66,10 @@ public class BinaryOpGen
         return new TypedValue(phi, boolType);
     }
 
-    public static TypedValue EmitBinary(CodeGenContext ctx, TokenType op, TypedValue left, TypedValue right)
+    public static TypedValue EmitBinary(CodeGenContext ctx, TokenType op, TypedValue left, TypedValue right, AstNode? node = null)
     {
         if (left.Type.Name == "int" && right.Type.Name == "int")
-            return EmitIntBinary(ctx, op, left.Value, right.Value);
+            return EmitIntBinary(ctx, op, left.Value, right.Value, node);
 
         if (left.Type.Name is "float" or "double" || right.Type.Name is "float" or "double")
         {
@@ -78,7 +78,7 @@ public class BinaryOpGen
                 : BifyType.CreateFloat(ctx);
             var leftVal = TypeCaster.ImplicitCast(ctx, left, targetType).Value;
             var rightVal = TypeCaster.ImplicitCast(ctx, right, targetType).Value;
-            return EmitFloatBinary(ctx, op, leftVal, rightVal, targetType);
+            return EmitFloatBinary(ctx, op, leftVal, rightVal, targetType, node);
         }
 
         if (left.Type.Name == "bool" && right.Type.Name == "bool")
@@ -94,70 +94,87 @@ public class BinaryOpGen
         return ctx.Fail<TypedValue>($"Operator '{op}' is not supported between '{left.Type.Name}' and '{right.Type.Name}'", DiagnosticKind.TYPE);
     }
 
-    private static TypedValue EmitIntBinary(CodeGenContext ctx, TokenType op, LLVMValueRef left, LLVMValueRef right)
+    private static TypedValue EmitIntBinary(CodeGenContext ctx, TokenType op, LLVMValueRef left, LLVMValueRef right, AstNode? node)
     {
         var intType = BifyType.CreateInt(ctx);
         var boolType = BifyType.CreateBool(ctx);
 
-        return op switch
+        switch (op)
         {
-            TokenType.ADD => new TypedValue(ctx.Builder.BuildAdd(left, right, "addtmp"), intType),
-            TokenType.SUB => new TypedValue(ctx.Builder.BuildSub(left, right, "subtmp"), intType),
-            TokenType.MUL => new TypedValue(ctx.Builder.BuildMul(left, right, "multmp"), intType),
-            TokenType.DIV => new TypedValue(ctx.Builder.BuildSDiv(left, right, "divtmp"), intType),
-            TokenType.MOD => new TypedValue(ctx.Builder.BuildSRem(left, right, "modtmp"), intType),
+            case TokenType.ADD:
+                return new TypedValue(ctx.Builder.BuildAdd(left, right, "addtmp"), intType);
+            case TokenType.SUB:
+                return new TypedValue(ctx.Builder.BuildSub(left, right, "subtmp"), intType);
+            case TokenType.MUL:
+                return new TypedValue(ctx.Builder.BuildMul(left, right, "multmp"), intType);
+            case TokenType.DIV:
+                ctx.RuntimePanic.EmitDivByZeroCheck(right, intType, node);
+                return new TypedValue(ctx.Builder.BuildSDiv(left, right, "divtmp"), intType);
+            case TokenType.MOD:
+                ctx.RuntimePanic.EmitDivByZeroCheck(right, intType, node);
+                return new TypedValue(ctx.Builder.BuildSRem(left, right, "modtmp"), intType);
 
-            TokenType.EQ or TokenType.EQEQ => new TypedValue(
-                ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, left, right, "eqtmp"), boolType),
-            TokenType.NEQ => new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntNE, left, right, "neqtmp"),
-                boolType),
-            TokenType.LT => new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLT, left, right, "lttmp"),
-                boolType),
-            TokenType.LTE or TokenType.LTEQ => new TypedValue(
-                ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLE, left, right, "ltetmp"), boolType),
-            TokenType.GT => new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSGT, left, right, "gttmp"),
-                boolType),
-            TokenType.GTE or TokenType.GTEQ => new TypedValue(
-                ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSGE, left, right, "gtetmp"), boolType),
+            case TokenType.EQ or TokenType.EQEQ:
+                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, left, right, "eqtmp"), boolType);
+            case TokenType.NEQ:
+                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntNE, left, right, "neqtmp"), boolType);
+            case TokenType.LT:
+                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLT, left, right, "lttmp"), boolType);
+            case TokenType.LTE or TokenType.LTEQ:
+                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLE, left, right, "ltetmp"), boolType);
+            case TokenType.GT:
+                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSGT, left, right, "gttmp"), boolType);
+            case TokenType.GTE or TokenType.GTEQ:
+                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSGE, left, right, "gtetmp"), boolType);
 
-            TokenType.BIT_AND or TokenType.BITAND => new TypedValue(ctx.Builder.BuildAnd(left, right, "andtmp"),
-                intType),
-            TokenType.BIT_OR or TokenType.BITOR => new TypedValue(ctx.Builder.BuildOr(left, right, "ortmp"), intType),
-            TokenType.BIT_XOR or TokenType.BITXOR => new TypedValue(ctx.Builder.BuildXor(left, right, "xortmp"),
-                intType),
+            case TokenType.BIT_AND or TokenType.BITAND:
+                return new TypedValue(ctx.Builder.BuildAnd(left, right, "andtmp"), intType);
+            case TokenType.BIT_OR or TokenType.BITOR:
+                return new TypedValue(ctx.Builder.BuildOr(left, right, "ortmp"), intType);
+            case TokenType.BIT_XOR or TokenType.BITXOR:
+                return new TypedValue(ctx.Builder.BuildXor(left, right, "xortmp"), intType);
 
-            _ => ctx.Fail<TypedValue>($"Unsupported binary operator: {op}", DiagnosticKind.SYNTAX)
-        };
+            default:
+                return ctx.Fail<TypedValue>($"Unsupported binary operator: {op}", DiagnosticKind.SYNTAX);
+        }
     }
 
     private static TypedValue EmitFloatBinary(CodeGenContext ctx, TokenType op, LLVMValueRef left, LLVMValueRef right,
-        BifyType floatType)
+        BifyType floatType, AstNode? node)
     {
         var boolType = BifyType.CreateBool(ctx);
 
-        return op switch
+        switch (op)
         {
-            TokenType.ADD => new TypedValue(ctx.Builder.BuildFAdd(left, right, "faddtmp"), floatType),
-            TokenType.SUB => new TypedValue(ctx.Builder.BuildFSub(left, right, "fsubtmp"), floatType),
-            TokenType.MUL => new TypedValue(ctx.Builder.BuildFMul(left, right, "fmultmp"), floatType),
-            TokenType.DIV => new TypedValue(ctx.Builder.BuildFDiv(left, right, "fdivtmp"), floatType),
-            TokenType.MOD => new TypedValue(ctx.Builder.BuildFRem(left, right, "fremtmp"), floatType),
+            case TokenType.ADD:
+                return new TypedValue(ctx.Builder.BuildFAdd(left, right, "faddtmp"), floatType);
+            case TokenType.SUB:
+                return new TypedValue(ctx.Builder.BuildFSub(left, right, "fsubtmp"), floatType);
+            case TokenType.MUL:
+                return new TypedValue(ctx.Builder.BuildFMul(left, right, "fmultmp"), floatType);
+            case TokenType.DIV:
+                ctx.RuntimePanic.EmitDivByZeroCheck(right, floatType, node);
+                return new TypedValue(ctx.Builder.BuildFDiv(left, right, "fdivtmp"), floatType);
+            case TokenType.MOD:
+                ctx.RuntimePanic.EmitDivByZeroCheck(right, floatType, node);
+                return new TypedValue(ctx.Builder.BuildFRem(left, right, "fremtmp"), floatType);
 
-            TokenType.EQ or TokenType.EQEQ => new TypedValue(
-                ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOEQ, left, right, "feqtmp"), boolType),
-            TokenType.NEQ => new TypedValue(
-                ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealONE, left, right, "fneqtmp"), boolType),
-            TokenType.LT => new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOLT, left, right, "flttmp"),
-                boolType),
-            TokenType.LTE or TokenType.LTEQ => new TypedValue(
-                ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOLE, left, right, "fltetmp"), boolType),
-            TokenType.GT => new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOGT, left, right, "fgttmp"),
-                boolType),
-            TokenType.GTE or TokenType.GTEQ => new TypedValue(
-                ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOGE, left, right, "fgtetmp"), boolType),
+            case TokenType.EQ or TokenType.EQEQ:
+                return new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOEQ, left, right, "feqtmp"), boolType);
+            case TokenType.NEQ:
+                return new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealONE, left, right, "fneqtmp"), boolType);
+            case TokenType.LT:
+                return new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOLT, left, right, "flttmp"), boolType);
+            case TokenType.LTE or TokenType.LTEQ:
+                return new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOLE, left, right, "fltetmp"), boolType);
+            case TokenType.GT:
+                return new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOGT, left, right, "fgttmp"), boolType);
+            case TokenType.GTE or TokenType.GTEQ:
+                return new TypedValue(ctx.Builder.BuildFCmp(LLVMRealPredicate.LLVMRealOGE, left, right, "fgtetmp"), boolType);
 
-            _ => ctx.Fail<TypedValue>($"Unsupported float binary operator: {op}", DiagnosticKind.SYNTAX)
-        };
+            default:
+                return ctx.Fail<TypedValue>($"Unsupported float binary operator: {op}", DiagnosticKind.SYNTAX);
+        }
     }
 
     private static TypedValue EmitBoolBinary(CodeGenContext ctx, TokenType op, LLVMValueRef left, LLVMValueRef right)

@@ -36,7 +36,7 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
         if (binOp.HasValue)
         {
             var currentVal = new TypedValue(_ctx.Builder.BuildLoad2(lValue.Type.Type, lValue.Pointer, "loaded_pointer"), lValue.Type);
-            value = BinaryOpGen.EmitBinary(_ctx, binOp.Value, currentVal, value);
+            value = BinaryOpGen.EmitBinary(_ctx, binOp.Value, currentVal, value, assignmentOp);
             StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: true);
             return;
         }

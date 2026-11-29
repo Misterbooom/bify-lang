@@ -34,6 +34,7 @@ public class CodeGenContext : IDisposable
     public LoopContext LoopContext = new LoopContext(null, null, null, null);
     public BifyType FunctionReturnType;
     public readonly HeapControl HeapControl;
+    public readonly RuntimePanic RuntimePanic;
     public readonly DiagnosticBag Diagnostics;
     public readonly StaticLifeCycle StaticLifeCycle;
     public int CurrentLine;
@@ -48,8 +49,10 @@ public class CodeGenContext : IDisposable
         ModuleContext = new ModuleContext(this, "main", "");
         TypeRegistry = new TypeRegistry(this);
         HeapControl = new HeapControl(this);
+        RuntimePanic = new RuntimePanic(this);
         StaticLifeCycle = new StaticLifeCycle(this);
         HeapControl.DefineRuntimeFunctions();
+        RuntimePanic.DefineRuntimeFunctions();
         StaticLifeCycle.DeclareCleanUpStatics();
         StaticLifeCycle.DeclareInitStatics();
     }

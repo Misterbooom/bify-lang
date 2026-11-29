@@ -154,7 +154,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             ? leftLValue.Pointer
             : LoadAndUpgradeClassPtr(leftLValue);
         bool baseIsConst = compositeType is StructType && leftLValue.IsConstant;
-        lvalue = BuildFieldLValue(compositeType, basePtr, baseIsConst, field);
+        lvalue = BuildFieldLValue(compositeType, basePtr, baseIsConst, field, memberAccess);
         return true;
     }
 
@@ -168,7 +168,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             if (TryLookupField(memberAccess, wpt.Type, memberName, true, out var staticField) && staticField.IsStatic)
             {
-                lvalue = BuildFieldLValue(wpt.Type, default, baseIsConst: false, staticField);
+                lvalue = BuildFieldLValue(wpt.Type, default, baseIsConst: false, staticField, memberAccess);
                 return true;
             }
 
@@ -185,7 +185,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             _ctx.HeapControl.TrackTemp(new TypedValue(basePtr, classType, false));
         }
 
-        lvalue = BuildFieldLValue(classType, basePtr, baseIsConst: false, field);
+        lvalue = BuildFieldLValue(classType, basePtr, baseIsConst: false, field, memberAccess);
         return true;
     }
 
@@ -214,9 +214,11 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
     }
 
     private LValue BuildFieldLValue(ICompositeType compositeType, LLVMValueRef basePtr, bool baseIsConst,
-        ClassField field)
+        ClassField field, AstMemberAccess memberAccess)
     {
         MemberResolver.CheckAccess(_ctx, compositeType, field.AccessLevel, field.Name);
+        if (compositeType is ClassType && !field.IsStatic)
+            _ctx.RuntimePanic.EmitNullCheck(basePtr, memberAccess);
         var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, compositeType, basePtr, field);
         bool isConst = compositeType is StructType ? baseIsConst || field.IsConst : field.IsConst;
         return new LValue(fieldPtr, field.Type, isConst, field.IsWeak, field, compositeType);
