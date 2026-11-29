@@ -38,7 +38,7 @@ public class ClassBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
     {
         foreach (var field in compositeType.Fields.Values.OrderBy(f => f.Index))
         {
-            if (field.IsPoison)
+            if (field.IsPoison || field.IsStatic)
                 continue;
 
             var fieldPtr = MemberResolver.ResolveFieldPtr(ctx, compositeType, instancePtr, field);

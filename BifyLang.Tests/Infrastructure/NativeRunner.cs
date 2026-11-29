@@ -15,6 +15,8 @@ public static class NativeRunner
         {
             var compiler = new BifyCompiler();
             using var compiled = Bify.Compile(code);
+            if (!compiled.Context.Diagnostics.HasErrors)
+                BifyCompiler.EmitEntryPoint(compiled.Context, compiled.Module);
             compiled.AssertValid();
 
             compiler.GenerateExecutable(tempExe, CompilerFlags.NONE, compiled.Module);

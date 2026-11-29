@@ -39,6 +39,7 @@ public class FunctionPathChecker
 
     public bool Check(AstNode? node)
     {
+
         if (node == null) return false;
 
         if (_ctx != null && node.Token is { Line: > 0 })

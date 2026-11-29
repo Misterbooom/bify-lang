@@ -89,7 +89,7 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
         var thisVal = function.GetParam(0);
         foreach (var field in declaringClass.Fields.Values)
         {
-            if (field.IsPoison || !field.Type.IsReference || field.DeclaringType.FullName != declaringClass.FullName)
+            if (field.IsPoison || field.IsStatic || !field.Type.IsReference || field.DeclaringType.FullName != declaringClass.FullName)
                 continue;
 
             var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, declaringClass, thisVal, field);

@@ -58,10 +58,7 @@ public class BifyCompiler
                 return;
             }
 
-            LLVMValueRef userMain = FindUserMain(ctx, module);
-            if (userMain.Name == "main")
-                userMain.Name = "__bify_user_main";
-            EmitEntryPointWrapper(ctx, module, userMain);
+            EmitEntryPoint(ctx, module);
 
             if (!VerifyModule(module, out var error))
             {
@@ -84,6 +81,14 @@ public class BifyCompiler
             }
             throw;
         }
+    }
+
+    public static void EmitEntryPoint(CodeGenContext ctx, LLVMModuleRef module)
+    {
+        LLVMValueRef userMain = FindUserMain(ctx, module);
+        if (userMain.Name == "main")
+            userMain.Name = "__bify_user_main";
+        EmitEntryPointWrapper(ctx, module, userMain);
     }
 
     private void EmitOutput(string outputFilePath, CompilerFlags flags, LLVMModuleRef module)

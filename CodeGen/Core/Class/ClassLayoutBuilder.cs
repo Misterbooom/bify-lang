@@ -144,7 +144,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
     private void ProcessFields(ClassInfo info, ClassType classType)
     {
         var block = (AstBlock)info.ClassNode.BodyNode;
-        int nextIndex = 3 + classType.Fields.Count;
+        int nextIndex = 3 + classType.Fields.Values.Count(f => !f.IsStatic);
 
         foreach (var varDecl in block.ChildNodes.OfType<AstVarDecl>())
         {
@@ -163,7 +163,9 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
                 continue;
             }
 
-            var field = ClassMemberCollector.CollectFieldOrPoison(varDecl, _ctx, classType, name, nextIndex++);
+            var field = ClassMemberCollector.CollectFieldOrPoison(varDecl, _ctx, classType, name, nextIndex);
+            if (!field.IsStatic)
+                nextIndex++;
 
             classType.Fields.Add(name, field);
         }
@@ -299,7 +301,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             _ctx.Context.Int32Type
         };
 
-        foreach (var field in classType.Fields.Values.OrderBy(f => f.Index))
+        foreach (var field in classType.Fields.Values.Where(f => !f.IsStatic).OrderBy(f => f.Index))
         {
             elementTypes.Add(field.Type.Type);
         }

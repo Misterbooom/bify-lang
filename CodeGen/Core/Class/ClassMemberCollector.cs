@@ -38,12 +38,10 @@ public static class ClassMemberCollector
             var mangledName = NameMangler.GenerateStaticFieldName(classType.ModuleName, classType.Name, name);
             global = ctx.Module.AddGlobal(type.Type, mangledName);
             global.Initializer = LLVMValueRef.CreateConstNull(type.Type);
-
             global.Linkage = LLVMLinkage.LLVMInternalLinkage;
-            global.IsGlobalConstant = fieldFlags.HasFlag(FieldFlags.CONST);
-
         }
-        return new ClassField(name, type, varDecl.AssignmentNode.Right, accessLevel, index, fieldFlags, classType, globalValue:global);
+        int fieldIndex = fieldFlags.HasFlag(FieldFlags.STATIC) ? -1 : index;
+        return new ClassField(name, type, varDecl.AssignmentNode.Right, accessLevel, fieldIndex, fieldFlags, classType, globalValue: global);
     }
 
     public static ClassField CollectFieldOrPoison(AstVarDecl varDecl, CodeGenContext ctx, ICompositeType classType,
