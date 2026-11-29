@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Class;
+using BifyLang.CodeGen.Core.Emitters;
 using BifyLang.CodeGen.Core.Module;
 using BifyLang.CodeGen.Core.Runtime;
 using BifyLang.CodeGen.Core.Types.Data;
@@ -21,16 +22,20 @@ public class CodeGenContext : IDisposable
     public LLVMModuleRef Module { get; private set; }
     public LLVMBuilderRef Builder { get; private set; }
     public ModuleContext ModuleContext;
+
     public Scope CurrentScope
     {
         get => ModuleContext.CurrentScope;
         private set => ModuleContext.CurrentScope = value;
     }
+
+    public ICompositeType? CurrentCompositeType = null;
     public TypeRegistry TypeRegistry { get; private set; }
     public LoopContext LoopContext = new LoopContext(null, null, null, null);
     public BifyType FunctionReturnType;
     public readonly HeapControl HeapControl;
     public readonly DiagnosticBag Diagnostics;
+    public readonly StaticLifeCycle StaticLifeCycle;
     public int CurrentLine;
     public readonly Dictionary<string, ModuleType> ModulesMap = [];
 
@@ -43,7 +48,10 @@ public class CodeGenContext : IDisposable
         ModuleContext = new ModuleContext(this, "main", "");
         TypeRegistry = new TypeRegistry(this);
         HeapControl = new HeapControl(this);
+        StaticLifeCycle = new StaticLifeCycle(this);
         HeapControl.DefineRuntimeFunctions();
+        StaticLifeCycle.DeclareCleanUpStatics();
+        StaticLifeCycle.DeclareInitStatics();
     }
 
     private SourceLocation CreateLocation(AstNode? node)
@@ -178,7 +186,7 @@ public class CodeGenContext : IDisposable
     public LLVMModuleRef GenerateModule(AstModule rootModule)
     {
         var rootContext = new ModuleContext(this, rootModule.Name, rootModule.ModulePath);
-        var rootInfo = new ModuleInfo(rootModule.Name,  rootModule.ModulePath, rootModule, rootContext);
+        var rootInfo = new ModuleInfo(rootModule.Name, rootModule.ModulePath, rootModule, rootContext);
         var pool = new ModulePoolCollector(this).Collect(rootModule);
         ModuleInfo[] allModuleInfos = [.. pool, rootInfo];
         new ModuleLayoutBuilder(this).Build(allModuleInfos);

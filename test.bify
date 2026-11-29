@@ -1,20 +1,10 @@
-import "testModule.bify";
-abstract class A{
-    abstract func gaw();
-}
-abstract class B: A{
-    final override func gaw(){
-    
-    }
-    
-}
-abstract class C:B{
-    override func gaw(){
-    
-    }
-    
-}
+class Foo{
 
-func main()->int {
+}
+class Secret {
+    public static mut staticValue:int = new Foo();
+}
+func main() -> int {
+    printf("%d", Secret.staticValue);
     return 0;
 }

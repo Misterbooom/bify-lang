@@ -38,6 +38,8 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
                 }
             }
         }
+
+
     }
 
     public override void Build(ModuleInfo[] modules)
@@ -53,6 +55,13 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             }
         }
     }
+
+    public ClassField[] GetStaticFields() =>
+        _built
+            .Where(c => c.Type is not null)
+            .SelectMany(c => c.Type!.Fields.Values)
+            .Where(f => f.IsStatic && !f.IsPoison)
+            .ToArray();
 
     private ClassType DeclareOpaque(ClassInfo info)
     {
@@ -80,7 +89,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
         };
 
         if (parent != null)
-            Validators.VisibilityChecker.CheckInheritance(_ctx, classType, parent, info.ClassNode.ParentNode);
+            VisibilityChecker.CheckInheritance(_ctx, classType, parent, info.ClassNode.ParentNode);
 
         _ctx.TypeRegistry.Register(mangledName, classType);
         _ctx.ModuleContext.TypesInfo[mangledName] = classType;
@@ -97,6 +106,11 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
         ProcessFields(info, classType);
         ProcessMethods(info, classType);
         FinalizeStructBody(classType);
+
+        VTableBuilder.Build(classType.VTable, _ctx, type.Name);
+        classType.VTableGlobal = classType.VTable.GlobalValue;
+
+
     }
 
     private void InheritMembers(ClassType classType, AstNode fallbackNode)
@@ -107,9 +121,14 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 
         if (parent == null)
             return;
-        if (parent.Flags.HasFlag(TypeFlags.FINAL))
+        if (parent.Flags.HasFlag(TypeFlags.FINAL) )
         {
             _ctx.Error("cannot inherit from final class", DiagnosticKind.TYPE, fallbackNode);
+        }
+
+        if (parent.Flags.HasFlag(TypeFlags.STATIC))
+        {
+            _ctx.Error("cannot inherit from static class", DiagnosticKind.TYPE, fallbackNode);
         }
 
         foreach (var kvp in parent.Fields)
@@ -125,7 +144,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
     private void ProcessFields(ClassInfo info, ClassType classType)
     {
         var block = (AstBlock)info.ClassNode.BodyNode;
-        int nextIndex = 3 + classType.Fields.Count;
+        int nextIndex = 3 + classType.Fields.Values.Count(f => !f.IsStatic);
 
         foreach (var varDecl in block.ChildNodes.OfType<AstVarDecl>())
         {
@@ -144,7 +163,11 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
                 continue;
             }
 
-            classType.Fields.Add(name, ClassMemberCollector.CollectFieldOrPoison(varDecl, _ctx, classType, name, nextIndex++));
+            var field = ClassMemberCollector.CollectFieldOrPoison(varDecl, _ctx, classType, name, nextIndex);
+            if (!field.IsStatic)
+                nextIndex++;
+
+            classType.Fields.Add(name, field);
         }
     }
 
@@ -172,25 +195,28 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
                 continue;
             }
             TryAddMethod(funcDecl, classType, name);
+
         }
 
-        if (!hasConstructor)
+        if (!hasConstructor && !classType.Flags.HasFlag(TypeFlags.STATIC))
         {
             SynthesizeConstructor(classType);
         }
 
+
         AllAbstractsImplemented(classType, info.ClassNode.NameNode);
     }
 
-    private bool AllAbstractsImplemented(ClassType classType, AstNode fallbackNode)
+
+    private void AllAbstractsImplemented(ClassType classType, AstNode fallbackNode)
     {
         if (classType.Flags.HasFlag(TypeFlags.ABSTRACT))
-            return true;
+            return;
 
         ClassType? parent = classType.Parent;
         if (parent == null)
         {
-            return true;
+            return;
         }
         foreach (var (parentMethodName, parentMethod) in parent.Methods)
         {
@@ -201,7 +227,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             }
         }
 
-        return false;
+        return;
     }
     private void TryAddMethod(AstFunctionDecl funcDecl, ClassType classType, string name)
     {
@@ -214,6 +240,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 
             if (classType.Methods.ContainsKey(name) && !method.IsOverride)
                 Fail($"duplicate method '{name}' in '{classType.FullName}'", DiagnosticKind.NAME, funcDecl);
+
 
             classType.Methods[name] = method;
         }
@@ -231,7 +258,19 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
     }
     private void ProcessDestructor(ClassInfo info, ClassType classType, List<AstFunctionDecl> funcDecls)
     {
+
         var dtors = funcDecls.Where(f => f.FunctionNameNode.Name == DestructorSynthesizer.DestructorName).ToList();
+        if (classType.Flags.HasFlag(TypeFlags.STATIC) && dtors.Count != 0)
+        {
+            Error($"destructor in static class '{classType.Name}'.", DiagnosticKind.TYPE, dtors[0].FunctionNameNode);
+            return;
+        }
+
+        if (classType.Flags.HasFlag(TypeFlags.STATIC))
+        {
+            return;
+        }
+
         if (dtors.Count > 1)
             Error($"duplicate destructor in '{info.Name}'", DiagnosticKind.NAME, dtors[1]);
 
@@ -248,6 +287,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
         }
 
         var method = ClassMemberCollector.CollectDestructorOrDefault(dtor, _ctx, classType);
+
         method.VTableIndex = VTableBuilder.ApplyDestructor(classType.VTable, method);
         classType.Methods[DestructorSynthesizer.DestructorName] = method;
     }
@@ -261,7 +301,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             _ctx.Context.Int32Type
         };
 
-        foreach (var field in classType.Fields.Values.OrderBy(f => f.Index))
+        foreach (var field in classType.Fields.Values.Where(f => !f.IsStatic).OrderBy(f => f.Index))
         {
             elementTypes.Add(field.Type.Type);
         }
