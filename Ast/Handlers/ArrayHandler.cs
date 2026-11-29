@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using BifyLang.Exceptions;
 using BifyLang.Lexer;
 
 namespace BifyLang.Ast.Handlers
@@ -20,10 +22,36 @@ namespace BifyLang.Ast.Handlers
                 Builder.FilePath
             );
 
-            AstNode valueNode = Builder.ParseTokens(tokensInBrackets);
+            List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(Builder.GetConditionTokens(), TokenType.COMMA);
+            bool isPoison = false;
+            var args = BuildElements(splitedTokens, ref isPoison);
 
             Builder.TokenIndex++;
-            return new AstArray(token, valueNode);
+            return new AstArray(token, args);
+        }
+
+        public AstNode[] BuildElements(List<List<Token>> splitedTokens, ref bool isPoison)
+        {
+            List<AstNode> res = [];
+            var elIndex = 0;
+            foreach (var group in splitedTokens)
+            {
+                AstNode? buildedGroup = Builder.ParseTokens(group);
+                if (buildedGroup == null)
+                {
+
+                    Builder.Error(
+                        $"Argument #{elIndex + 1}: Invalid argument expression.",
+                        DiagnosticKind.SYNTAX,
+                        group[0]
+                    );
+                    continue;
+                }
+                res.Add(buildedGroup);
+                elIndex++;
+            }
+
+            return res.ToArray();
         }
     }
 }

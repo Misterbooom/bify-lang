@@ -5,6 +5,7 @@ class Secret {
     public static mut staticValue:int = new Foo();
 }
 func main() -> int {
+    val arr:int[] = [1,2,3,4];
     printf("%d", Secret.staticValue);
     return 0;
 }

@@ -43,7 +43,7 @@ public class NewGen(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             _ctx.Fail($"cannot instantiate static class '{type.Name}'", DiagnosticKind.CANNOT_INSTANTIATE_STATIC_CLASS, callSite);
         }
-        var instancePtr = new ClassBuilder(_ctx).BuildInstance(type);
+        var instancePtr = new InstanceBuilder(_ctx).BuildInstance(type);
         InvokeConstructor(type, instancePtr, argsNode, callSite);
 
         return new TypedValue(instancePtr, type);
@@ -51,7 +51,7 @@ public class NewGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
     private TypedValue EmitStructNew(StructType type, AstNode[] argsNode, AstNode callSite)
     {
-        var instancePtr = new ClassBuilder(_ctx).BuildInstance(type);
+        var instancePtr = new InstanceBuilder(_ctx).BuildInstance(type);
         InvokeStructConstructor(type, instancePtr, argsNode, callSite);
         var loaded = _ctx.Builder.BuildLoad2(type.LlvmStructType, instancePtr, type.Name + "_loaded");
         return new TypedValue(loaded, type);

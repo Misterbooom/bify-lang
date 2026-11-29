@@ -299,12 +299,12 @@ public class AstReturn(Token token, AstNode argumentsNode) : AstNode(token)
     protected override IEnumerable<(string, AstNode)> GetChildren() => [("Arguments: ", ArgumentsNode)];
 }
 
-public class AstArray(Token token, AstNode argumentsNode) : AstNode(token)
+public class AstArray(Token token, AstNode[] argumentsNodes) : AstNode(token)
 {
-    public readonly AstNode ArgumentsNode = argumentsNode;
+    public readonly AstNode[] Arguments = argumentsNodes;
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
-        UnpackCommaNode(ArgumentsNode).Select(n => ("Argument: ", n));
+        Arguments.Select(n => ("Argument: ", n));
 
     private static IEnumerable<AstNode> UnpackCommaNode(AstNode node) =>
         node is AstBinaryOp { Token.Type: TokenType.COMMA } op

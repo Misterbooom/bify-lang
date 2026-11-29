@@ -9,7 +9,7 @@ using LLVMSharp.Interop;
 
 namespace BifyLang.CodeGen.Core.Class;
 
-public class ClassBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
+public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
 {
     public unsafe LLVMValueRef BuildInstance(ICompositeType compositeType) => compositeType switch
     {
@@ -18,6 +18,14 @@ public class ClassBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
         _ => throw new NotSupportedException($"Unsupported composite type: {compositeType.GetType().Name}")
     };
 
+    private unsafe LLVMValueRef BuildArrayInstance(ArrayType arrayType, LLVMValueRef[] valueRefs)
+    {
+        VTable vTable = new VTable();
+        VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(_ctx, arrayType));
+        var sizeVal = LLVM.SizeOf(arrayType.Type);
+        var rawPtr = _ctx.HeapControl.BuildAlloc(sizeVal, vTable.GlobalValue);
+        return rawPtr;
+    }
     private unsafe LLVMValueRef BuildClassInstance(ClassType classType)
     {
         if (classType.VTableGlobal == null || classType.VTableGlobal.Handle == IntPtr.Zero)

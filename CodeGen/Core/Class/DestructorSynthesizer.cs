@@ -30,4 +30,28 @@ public static class DestructorSynthesizer
             parameters: []
         );
     }
+
+    public static ClassMethod CreateArrayDestructor(CodeGenContext ctx, ArrayType arrayType)
+
+    {
+        var returnType = BifyType.CreateVoid(ctx);
+        var paramTypes = new[] { LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0) };
+        var funcType = LLVMTypeRef.CreateFunction(returnType.Type, paramTypes, false);
+        var mangledName = NameMangler.GenerateMethodName(ctx.ModuleContext.Name, arrayType.Name,
+            DestructorSynthesizer.DestructorName);
+        var signature = new CallableType(DestructorSynthesizer.DestructorName, mangledName, [], returnType, funcType);
+
+        return new ClassMethod(
+            name: DestructorName,
+            signature: signature,
+            ctx.Module.AddFunction(mangledName,funcType),
+            accessLevel: AccessLevel.PUBLIC,
+            vtableIndex: 0,
+            declaringType: null,
+            body: null,
+            flags: MethodFlags.VIRTUAL,
+            parameters: []
+        );
+
+    }
 }

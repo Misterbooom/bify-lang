@@ -46,7 +46,7 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
                 if (!_ctx.CurrentScope.TryLookup("this", out var thisSym))
                     throw new InvalidOperationException("ThisSym fucked up.");
                 var loaded = _ctx.Builder.BuildLoad2(thisSym.Type.Type, thisSym.Pointer, "this_loaded");
-                ClassBuilder.InitFields(_ctx, declaringClass, loaded);
+                InstanceBuilder.InitFields(_ctx, declaringClass, loaded);
             }
 
             if (body is AstBlock block)
