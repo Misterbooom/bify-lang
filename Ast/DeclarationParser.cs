@@ -156,9 +156,9 @@ internal class DeclarationParser(AstBuilder builder)
                 typeTokens.Add(tokens[i++]);
             }
 
+            BifyDebug.Log("TypeTokens: " + typeTokens.TokensToString());
             typeNode = ParseTypeTokens(typeTokens, colonTok, "Expected type after ':'.");
         }
-
         endIndex = i;
         bodyStartIndex = -1;
         return typeNode;

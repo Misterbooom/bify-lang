@@ -21,6 +21,7 @@ public class CodeGenContext : IDisposable
 
     public LLVMModuleRef Module { get; private set; }
     public LLVMBuilderRef Builder { get; private set; }
+    public LLVMTargetDataRef DataLayout { get; private set; }
     public ModuleContext ModuleContext;
 
     public Scope CurrentScope
@@ -34,25 +35,41 @@ public class CodeGenContext : IDisposable
     public LoopContext LoopContext = new LoopContext(null, null, null, null);
     public BifyType FunctionReturnType;
     public readonly HeapControl HeapControl;
+    public readonly RuntimePanic RuntimePanic;
     public readonly DiagnosticBag Diagnostics;
     public readonly StaticLifeCycle StaticLifeCycle;
     public int CurrentLine;
     public readonly Dictionary<string, ModuleType> ModulesMap = [];
 
-    public CodeGenContext(DiagnosticBag? diagnostics = null)
+    public unsafe CodeGenContext(DiagnosticBag? diagnostics = null)
     {
         Diagnostics = diagnostics ?? new DiagnosticBag();
         Context = LLVMContextRef.Create();
         Module = Context.CreateModuleWithName("main");
         Builder = Context.CreateBuilder();
+        var targetMachine = BifyCompiler.CreateTargetMachine();
+        try
+        {
+            DataLayout = LLVM.CreateTargetDataLayout(targetMachine);
+            LLVM.SetModuleDataLayout(Module, DataLayout);
+        }
+        finally
+        {
+            LLVM.DisposeTargetMachine(targetMachine);
+        }
         ModuleContext = new ModuleContext(this, "main", "");
         TypeRegistry = new TypeRegistry(this);
         HeapControl = new HeapControl(this);
+        RuntimePanic = new RuntimePanic(this);
         StaticLifeCycle = new StaticLifeCycle(this);
         HeapControl.DefineRuntimeFunctions();
+        RuntimePanic.DefineRuntimeFunctions();
         StaticLifeCycle.DeclareCleanUpStatics();
         StaticLifeCycle.DeclareInitStatics();
     }
+
+    public unsafe ulong GetAbiSize(LLVMTypeRef type) =>
+        LLVM.ABISizeOfType(DataLayout, type);
 
     private SourceLocation CreateLocation(AstNode? node)
     {
@@ -166,20 +183,24 @@ public class CodeGenContext : IDisposable
 
     public LLVMValueRef BuildEntryAlloca(LLVMTypeRef type, string name)
     {
-        if (FunctionEntry.Handle == IntPtr.Zero)
+        var currentBlock = Builder.InsertBlock;
+        var func = currentBlock.Parent;
+        if (func.Handle == IntPtr.Zero)
             throw new InvalidOperationException("BuildEntryAlloca called outside of a function body.");
 
-        var cachedBlock = Builder.InsertBlock;
-        var terminator = FunctionEntry.Terminator;
-        if (terminator.Handle != IntPtr.Zero)
-            Builder.PositionBefore(terminator);
+        var entryBlock = func.EntryBasicBlock;
+        var firstInst = entryBlock.FirstInstruction;
+
+        if (firstInst.Handle != IntPtr.Zero)
+            Builder.PositionBefore(firstInst);
         else
-            Builder.PositionAtEnd(FunctionEntry);
+            Builder.PositionAtEnd(entryBlock);
 
         var alloca = Builder.BuildAlloca(type, name);
 
-        if (cachedBlock.Handle != IntPtr.Zero)
-            Builder.PositionAtEnd(cachedBlock);
+        if (currentBlock.Handle != IntPtr.Zero)
+            Builder.PositionAtEnd(currentBlock);
+
         return alloca;
     }
 
@@ -193,8 +214,10 @@ public class CodeGenContext : IDisposable
         return Module;
     }
 
-    public void Dispose()
+    public unsafe void Dispose()
     {
+        if (DataLayout.Handle != IntPtr.Zero)
+            LLVM.DisposeTargetData(DataLayout);
         Builder.Dispose();
         Module.Dispose();
         Context.Dispose();

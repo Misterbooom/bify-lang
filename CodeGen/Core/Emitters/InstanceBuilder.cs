@@ -1,15 +1,17 @@
 #nullable enable
 using System;
+using System.ComponentModel;
 using System.Linq;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.CodeGen.Expressions;
+using BifyLang.Exceptions;
 using LLVMSharp.Interop;
 
 namespace BifyLang.CodeGen.Core.Class;
 
-public class ClassBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
+public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
 {
     public unsafe LLVMValueRef BuildInstance(ICompositeType compositeType) => compositeType switch
     {
@@ -18,6 +20,43 @@ public class ClassBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
         _ => throw new NotSupportedException($"Unsupported composite type: {compositeType.GetType().Name}")
     };
 
+    public unsafe LLVMValueRef BuildArrayInstance(ArrayType arrayType, TypedValue[] elements)
+    {
+        var sizeVal = LLVM.SizeOf(arrayType.LlvmStructType);
+        var arcPtr = _ctx.HeapControl.BuildAlloc(sizeVal, arrayType.VTable.GlobalValue);
+        var dataSlot = arrayType.GetDataSlot(_ctx, arcPtr);
+        var elementSize = _ctx.GetAbiSize(arrayType.ItemType.Type);
+        var totalSize = LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, elementSize * (ulong)elements.Length);
+
+        var rawPtr = _ctx.HeapControl.BuildRawAlloc(totalSize);
+        _ctx.Builder.BuildStore(rawPtr, dataSlot);
+        InitMeta(arrayType, arcPtr, (ulong)elements.LongLength, elementSize);
+        InitArrayData(rawPtr, elements, arrayType.ItemType);
+        return arcPtr;
+    }
+
+    private void InitMeta(ArrayType arrayType, LLVMValueRef arcPtr, ulong length, ulong elementSize)
+    {
+        var lengthPointer = arrayType.GetLenSlot(_ctx, arcPtr);
+        var capPointer = arrayType.GetCapSlot(_ctx, arcPtr);
+        var elementSizePointer = arrayType.GetElementSizeSlot(_ctx, arcPtr);
+        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, length), lengthPointer);
+        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, length * 2), capPointer);
+        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, elementSize), elementSizePointer);
+    }
+
+    private void InitArrayData(LLVMValueRef dataPtr, TypedValue[] elements, BifyType itemType)
+    {
+        for (uint i = 0; i < elements.Length; i++)
+        {
+            var gep = _ctx.Builder.BuildInBoundsGEP2(itemType.Type, dataPtr,
+                [LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, i)]);
+            if (itemType.IsReference)
+                _ctx.HeapControl.BuildArcStoreInit(gep, elements[i], isTargetWeak: false);
+            else
+                _ctx.Builder.BuildStore(elements[i].Value, gep);
+        }
+    }
     private unsafe LLVMValueRef BuildClassInstance(ClassType classType)
     {
         if (classType.VTableGlobal == null || classType.VTableGlobal.Handle == IntPtr.Zero)

@@ -29,7 +29,7 @@ public static class ArgumentResolver
             callSite,
             targetLabel);
 
-        var rawArgs = BuildRawArguments(ctx, argNodes);
+        var rawArgs = BuildRawArguments(ctx, argNodes, parameters);
         return BindArguments(ctx, rawArgs, parameters, callSite);
     }
 
@@ -59,7 +59,7 @@ public static class ArgumentResolver
         }
     }
 
-    private static List<(ArgumentInfo Info, AstNode Node)> BuildRawArguments(CodeGenContext ctx, AstNode[] argNodes)
+    private static List<(ArgumentInfo Info, AstNode Node)> BuildRawArguments(CodeGenContext ctx, AstNode[] argNodes, IEnumerable<ParameterInfo> parameters)
     {
         var dispatcher = new ExpressionDispatcher(ctx);
         var result = new List<(ArgumentInfo, AstNode)>(argNodes.Length);
@@ -69,12 +69,12 @@ public static class ArgumentResolver
             AstNode node = argNodes[i];
             if (node is AstNamedArg namedArg)
             {
-                var val = EmitValue(ctx, dispatcher, namedArg.Value);
+                var val = EmitValue(ctx, dispatcher, namedArg.Value, parameters.FirstOrDefault(i => i.Name == namedArg.Name.Token.Value)?.Type);
                 result.Add((new ArgumentInfo(namedArg.Name.Token.Value, val, isPositional: false), node));
                 continue;
             }
 
-            var posVal = EmitValue(ctx, dispatcher, node);
+            var posVal = EmitValue(ctx, dispatcher, node,parameters.ElementAtOrDefault(i)?.Type );
             result.Add((new ArgumentInfo(string.Empty, posVal, isPositional: true, Position: i), node));
         }
 
@@ -143,7 +143,7 @@ public static class ArgumentResolver
                     continue;
                 }
 
-                var defaultVal = EmitValue(ctx, dispatcher, parameters[i].Value);
+                var defaultVal = EmitValue(ctx, dispatcher, parameters[i].Value, parameters[i].Type);
                 var defaultArg = new ArgumentInfo(parameters[i].Name, defaultVal, isPositional: false, Position: i);
                 arg = CastArgument(ctx, defaultArg, parameters[i], parameters[i].Value);
             }
@@ -157,9 +157,9 @@ public static class ArgumentResolver
         return result;
     }
 
-    private static TypedValue EmitValue(CodeGenContext ctx, ExpressionDispatcher dispatcher, AstNode expr)
+    private static TypedValue EmitValue(CodeGenContext ctx, ExpressionDispatcher dispatcher, AstNode expr, BifyType expectedType )
     {
-        var val = dispatcher.EmitExpression(expr);
+        var val = dispatcher.EmitExpression(expr, expectedType);
         return val;
     }
 

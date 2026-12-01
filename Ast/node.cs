@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using BifyLang.Exceptions;
 using BifyLang.Lexer;
 
@@ -59,6 +61,31 @@ public class AstNode(Token token, AstNode left = null, AstNode right = null)
         Left?.Len(level + 1) ?? level,
         Right?.Len(level + 1) ?? level
     );
+
+    public string ToJson(bool indented = true) =>
+        BuildJsonNode().ToJsonString(new JsonSerializerOptions { WriteIndented = indented });
+
+    protected virtual JsonObject BuildJsonNode(string label = "")
+    {
+        var children = new JsonArray();
+        foreach (var (childLabel, child) in GetChildren())
+        {
+            if (child != null)
+                children.Add(child.BuildJsonNode(childLabel.TrimEnd(':', ' ')));
+        }
+
+        return new JsonObject
+        {
+            ["type"] = GetType().Name,
+            ["label"] = label,
+            ["token"] = Token?.Value ?? "",
+            ["tokenType"] = Token?.Type.ToString() ?? "",
+            ["line"] = LineNumber,
+            ["col"] = ColumnNumber,
+            ["isPoison"] = IsPoison,
+            ["children"] = children
+        };
+    }
 }
 
 public class AstPoison : AstNode
@@ -299,12 +326,12 @@ public class AstReturn(Token token, AstNode argumentsNode) : AstNode(token)
     protected override IEnumerable<(string, AstNode)> GetChildren() => [("Arguments: ", ArgumentsNode)];
 }
 
-public class AstArray(Token token, AstNode argumentsNode) : AstNode(token)
+public class AstArray(Token token, AstNode[] argumentsNodes) : AstNode(token)
 {
-    public readonly AstNode ArgumentsNode = argumentsNode;
+    public readonly AstNode[] Arguments = argumentsNodes;
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
-        UnpackCommaNode(ArgumentsNode).Select(n => ("Argument: ", n));
+        Arguments.Select(n => ("Argument: ", n));
 
     private static IEnumerable<AstNode> UnpackCommaNode(AstNode node) =>
         node is AstBinaryOp { Token.Type: TokenType.COMMA } op

@@ -70,6 +70,8 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
         else
         {
+            if (type is ClassType)
+                _ctx.RuntimePanic.EmitNullCheck(thisPtr!.Value, call);
             callee = ResolveMethodCallee(type, thisPtr!.Value, method);
             raw = [thisPtr.Value, .. args.Select(a => a.Value.Value)];
         }

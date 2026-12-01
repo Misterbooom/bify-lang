@@ -1,8 +1,10 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using BifyLang.Ast;
 using BifyLang.Lexer;
 
@@ -46,6 +48,27 @@ namespace BifyLang.Parser
             sb.Append(']');
 
             return sb.ToString();
+        }
+
+        public static string TokensToJson(this List<Token> list, bool indented = true)
+        {
+            var arr = new JsonArray();
+            for (int i = 0; i < list.Count; i++)
+            {
+                Token tok = list[i];
+                arr.Add(new JsonObject
+                {
+                    ["index"] = i,
+                    ["type"] = tok.Type.ToString(),
+                    ["value"] = tok.Value ?? "",
+                    ["line"] = tok.Line,
+                    ["col"] = tok.Column,
+                    ["length"] = tok.Value?.Length ?? 0,
+                    ["isPoison"] = tok.IsPoison || tok.Type == TokenType.POISON
+                });
+            }
+
+            return arr.ToJsonString(new JsonSerializerOptions { WriteIndented = indented });
         }
 
         public static void WriteNodes(this List<AstNode> list)

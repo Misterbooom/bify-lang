@@ -301,6 +301,7 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             _ctx.Context.Int32Type
         };
 
+
         foreach (var field in classType.Fields.Values.Where(f => !f.IsStatic).OrderBy(f => f.Index))
         {
             elementTypes.Add(field.Type.Type);

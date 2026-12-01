@@ -69,10 +69,11 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
             if (varDecl.AssignmentNode.Right == null)
                 ctx.Fail("inferred variable requires initializer", DiagnosticKind.TYPE, varDecl);
 
-            var init = expressionDispatcher.EmitExpression(varDecl.AssignmentNode.Right!);
+            var init = expressionDispatcher.EmitExpression(varDecl.AssignmentNode.Right! );
             if (init.Type.Name == "void")
                 ctx.Fail("variable cannot have type 'void'", DiagnosticKind.TYPE, varDecl);
 
+            BifyDebug.Log($"Intial value: {init}");
             return (init.Type, init);
         }
 
@@ -80,8 +81,9 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
         TypedValue? initialValue = null;
         if (varDecl.AssignmentNode.Right != null)
         {
-            var raw = expressionDispatcher.EmitExpression(varDecl.AssignmentNode.Right);
+            var raw = expressionDispatcher.EmitExpression(varDecl.AssignmentNode.Right, varType);
             initialValue = TypeCaster.ImplicitCast(ctx, raw, varType);
+            BifyDebug.Log($"Intial value: {initialValue}");
         }
         return (varType, initialValue);
     }

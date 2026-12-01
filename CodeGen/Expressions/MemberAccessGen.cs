@@ -37,7 +37,7 @@ public class MemberAccessGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 var fieldVal = _ctx.Builder.BuildExtractValue(target.Value, (uint)field.Index, field.Name);
                 return new TypedValue(fieldVal, field.Type);
             }
-            var fieldPtr = ResolveCheckedFieldPtr(target, compositeType, field);
+            var fieldPtr = ResolveCheckedFieldPtr(target, compositeType, field, memberAccess);
             var loaded = _ctx.Builder.BuildLoad2(field.Type.Type, fieldPtr, field.Name);
             return new TypedValue(loaded, field.Type, field.IsWeak);
         }
@@ -93,9 +93,11 @@ public class MemberAccessGen(CodeGenContext ctx) : CodeGenBase(ctx)
         return (target, compositeType, memberName);
     }
 
-    private LLVMValueRef ResolveCheckedFieldPtr(TypedValue target, ICompositeType compositeType, ClassField field)
+    private LLVMValueRef ResolveCheckedFieldPtr(TypedValue target, ICompositeType compositeType, ClassField field, AstMemberAccess memberAccess)
     {
         MemberResolver.CheckAccess(_ctx, field.DeclaringType ?? compositeType, field.AccessLevel, field.Name);
+        if (compositeType is ClassType && !field.IsStatic)
+            _ctx.RuntimePanic.EmitNullCheck(target.Value, memberAccess);
         return MemberResolver.ResolveFieldPtr(_ctx, compositeType, target.Value, field);
     }
 

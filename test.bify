@@ -1,10 +1,8 @@
-class Foo{
-
+func printArray(arr:int[]){
+    for (mut i = 0;i < 6;i++){
+        printf("%d, ", arr[i]);
+    }
 }
-class Secret {
-    public static mut staticValue:int = new Foo();
-}
-func main() -> int {
-    printf("%d", Secret.staticValue);
-    return 0;
+func main() {
+    printArray([]);
 }

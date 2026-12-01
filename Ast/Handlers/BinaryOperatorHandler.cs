@@ -239,8 +239,7 @@ namespace BifyLang.Ast.Handlers
                         continue;
                     }
 
-                    AstBuilder b = new(valueTokens, Builder.Diagnostics, Builder.FilePath, true);
-                    AstNode? valueNode = b.BuildNode();
+                    AstNode? valueNode = Builder.ParseTokens(valueTokens);
 
                     if (valueNode == null)
                     {

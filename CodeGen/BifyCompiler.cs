@@ -13,7 +13,11 @@ namespace BifyLang.CodeGen;
 public enum CompilerFlags
 {
     NONE = 0,
-    EXECUTE = 1 << 0
+    EXECUTE = 1 << 0,
+    EMIT_AST = 1 << 1,
+    EMIT_AST_JSON = 1 << 2,
+    EMIT_TOKENS = 1 << 3,
+    EMIT_TOKENS_JSON = 1 << 4
 }
 
 public class BifyCompiler
@@ -270,7 +274,7 @@ public class BifyCompiler
         throw new FileNotFoundException($"Could not find compiled runtime at '{defaultPath}'.");
     }
 
-    private static unsafe LLVMTargetMachineRef CreateTargetMachine()
+    internal static unsafe LLVMTargetMachineRef CreateTargetMachine()
     {
         sbyte* targetTriple = LLVM.GetDefaultTargetTriple();
         try

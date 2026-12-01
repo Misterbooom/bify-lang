@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Class;
 using BifyLang.CodeGen.Core.Context;
@@ -30,6 +31,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             AstIdentifier id => TryResolveIdentifier(id, out lvalue),
             AstMemberAccess memberAccess => TryResolveMemberAccess(memberAccess, strict: false, out lvalue),
             _ => false
+
         };
     }
 
@@ -44,9 +46,44 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             return lvalue;
         }
 
+        if (node is AstIndexOperator indexOperator)
+        {
+            TryResolveArrayElement(indexOperator, strict:true, out var lvalue);
+            return lvalue;
+        }
+
         return Fail<LValue>($"cannot assign to '{node.Token.Value}'", DiagnosticKind.TYPE, node);
     }
 
+    private bool TryResolveArrayElement(AstIndexOperator indexOperator, bool strict, out LValue lvalue)
+    {
+        lvalue = default;
+        LValue targetValue;
+        if (strict)
+           targetValue = ResolveLValue(indexOperator.TargetNode);
+        else
+        {
+            if (!TryResolveLValue(indexOperator.TargetNode, out targetValue))
+            {
+                return false;
+            }
+        }
+        if (targetValue.Type is not ArrayType arrType)
+        {
+            return Fail<bool>($"index operator '[]' requires an array not '{targetValue.Type.Name}'", DiagnosticKind.TYPE, indexOperator);
+        }
+
+        var arrPointer = _ctx.Builder.BuildLoad2(arrType.Type, targetValue.Pointer, "loaded_arr");
+        var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode), BifyType.CreateInt(_ctx));
+        var lengthValue = arrType.LoadLen(_ctx, arrPointer);
+        var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, indexValue.Value, lengthValue);
+        _ctx.RuntimePanic.EmitPanicIf(condition, "array index out of bounds.", indexOperator.IndexNode, "out_of_bounds", "in_bounds");
+        var loadedData = arrType.LoadData(_ctx, arrPointer);
+        var gep = _ctx.Builder.BuildInBoundsGEP2(arrType.ItemType.Type, loadedData, [indexValue.Value]);
+
+        lvalue = new LValue(gep, arrType.ItemType, targetValue.IsConstant, false);
+        return true;
+    }
     private bool TryResolveIdentifier(AstIdentifier id, out LValue lvalue)
     {
         lvalue = default;
@@ -59,6 +96,11 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
                 AbortPoison();
             if (symbol.Type.Type.Kind == LLVMTypeKind.LLVMFunctionTypeKind)
                 return false;
+            if (symbol.Pointer == null || symbol.Pointer.Handle == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("symbol pointer cant be null");
+            }
+            BifyDebug.Log($"Symbol ponter: {symbol.Pointer}" );
             lvalue = new LValue(symbol.Pointer, symbol.Type, symbol.IsConstant, symbol.IsWeak);
             return true;
         }
@@ -154,7 +196,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             ? leftLValue.Pointer
             : LoadAndUpgradeClassPtr(leftLValue);
         bool baseIsConst = compositeType is StructType && leftLValue.IsConstant;
-        lvalue = BuildFieldLValue(compositeType, basePtr, baseIsConst, field);
+        lvalue = BuildFieldLValue(compositeType, basePtr, baseIsConst, field, memberAccess);
         return true;
     }
 
@@ -168,7 +210,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             if (TryLookupField(memberAccess, wpt.Type, memberName, true, out var staticField) && staticField.IsStatic)
             {
-                lvalue = BuildFieldLValue(wpt.Type, default, baseIsConst: false, staticField);
+                lvalue = BuildFieldLValue(wpt.Type, default, baseIsConst: false, staticField, memberAccess);
                 return true;
             }
 
@@ -185,7 +227,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             _ctx.HeapControl.TrackTemp(new TypedValue(basePtr, classType, false));
         }
 
-        lvalue = BuildFieldLValue(classType, basePtr, baseIsConst: false, field);
+        lvalue = BuildFieldLValue(classType, basePtr, baseIsConst: false, field, memberAccess);
         return true;
     }
 
@@ -214,9 +256,11 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
     }
 
     private LValue BuildFieldLValue(ICompositeType compositeType, LLVMValueRef basePtr, bool baseIsConst,
-        ClassField field)
+        ClassField field, AstMemberAccess memberAccess)
     {
         MemberResolver.CheckAccess(_ctx, compositeType, field.AccessLevel, field.Name);
+        if (compositeType is ClassType && !field.IsStatic)
+            _ctx.RuntimePanic.EmitNullCheck(basePtr, memberAccess);
         var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, compositeType, basePtr, field);
         bool isConst = compositeType is StructType ? baseIsConst || field.IsConst : field.IsConst;
         return new LValue(fieldPtr, field.Type, isConst, field.IsWeak, field, compositeType);

@@ -87,16 +87,10 @@ void popFrame()
     }
 }
 
-void printError(const char *errorName, const char *message, const char *file, int line)
+void panic(const char *message, int line)
 {
-    pushFrame(line, file);
-    char exceptionInfo[256];
-    snprintf(exceptionInfo, sizeof(exceptionInfo), "%s: %s", errorName, message);
-
-    printf("\x1B[31m%s\x1B[0m\n", exceptionInfo);
-    printStackTrace();
-
-    fflush(stdout);
+    fprintf(stderr, "\x1B[31mPanic at line %d: %s\x1B[0m\n", line, message);
+    fflush(stderr);
     exit(1);
 }
 
@@ -115,7 +109,7 @@ void *gc_alloc(size_t size, void *vtable)
     void *ptr = calloc(1, size);
     if (ptr == NULL)
     {
-        printError("MemoryError", "Out of memory during gc_alloc", __FILE__, __LINE__);
+        panic("Out of memory during gc_alloc", __LINE__);
     }
 
     *(void **)((uint8_t *)ptr + OBJECT_VPTR_OFFSET) = vtable;
@@ -132,7 +126,7 @@ void gc_retainStrong(void *ptr)
     uint32_t *strongCount = object_strong_ptr(ptr);
     if (*strongCount == 0)
     {
-        printError("MemoryError", "ARC Use-After-Free: gc_retainStrong called on dead object!", __FILE__, __LINE__);
+        panic("ARC Use-After-Free: gc_retainStrong called on dead object!", __LINE__);
     }
     (*strongCount)++;
 }
@@ -150,7 +144,7 @@ void gc_releaseWeak(void *ptr)
     uint32_t *weakCount = object_weak_ptr(ptr);
     if (*weakCount == 0)
     {
-        printError("MemoryError", "ARC Double Free: gc_releaseWeak underflow!", __FILE__, __LINE__);
+        panic("ARC Double Free: gc_releaseWeak underflow!", __LINE__);
     }
 
     (*weakCount)--;
@@ -167,7 +161,7 @@ void gc_releaseStrong(void *ptr)
     uint32_t *strongCount = object_strong_ptr(ptr);
     if (*strongCount == 0)
     {
-        printError("MemoryError", "ARC Double Free: gc_releaseStrong called on dead object!", __FILE__, __LINE__);
+        panic("ARC Double Free: gc_releaseStrong called on dead object!", __LINE__);
     }
 
     (*strongCount)--;
@@ -196,4 +190,18 @@ void *gc_upgradeWeak(void *ptr)
 
     (*strongCount)++;
     return ptr;
+}
+void* raw_alloc(size_t size)
+{
+    void* ptr = malloc(size);
+    if (ptr == NULL)
+    {
+        panic("Out of memory during raw_alloc", __LINE__);
+    }
+    return ptr;
+}
+
+void raw_free(void* ptr)
+{
+    free(ptr);
 }
