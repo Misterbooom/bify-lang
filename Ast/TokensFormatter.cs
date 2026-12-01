@@ -20,7 +20,7 @@ namespace BifyLang.Ast
                 if (token.Type == TokenType.LCUR)
                 {
                     List<Token> tokensInCur = GetTokensBetween(tokens, ref tokenIndex, TokenType.LCUR, TokenType.RCUR, bag, resolvedPath);
-                    
+
                     currentLine.Add(token);
                     currentLine.AddRange(tokensInCur);
                     currentLine.Add(GetTokenOrNull(tokens, tokenIndex) ?? new Token(TokenType.RCUR, "}"));
@@ -73,15 +73,21 @@ namespace BifyLang.Ast
         {
             return (uint)index < (uint)tokens.Count ? tokens[index] : null!;
         }
-
         public static List<List<Token>> SplitTokensByType(List<Token> tokens, TokenType type)
         {
             List<List<Token>> tokenGroups = new();
             List<Token> currentGroup = new();
+            int bracketDepth = 0;
+            int parenDepth = 0;
 
             foreach (Token token in tokens)
             {
-                if (token.Type == type)
+                if (token.Type == TokenType.LBRACKET) bracketDepth++;
+                else if (token.Type == TokenType.RBRACKET && bracketDepth > 0) bracketDepth--;
+                else if (token.Type == TokenType.LPAREN) parenDepth++;
+                else if (token.Type == TokenType.RPAREN && parenDepth > 0) parenDepth--;
+
+                if (token.Type == type && bracketDepth == 0 && parenDepth == 0)
                 {
                     if (currentGroup.Count > 0)
                     {
@@ -102,7 +108,6 @@ namespace BifyLang.Ast
 
             return tokenGroups;
         }
-
         public static List<Token> GetTokensBetween(List<Token> tokens, ref int index, TokenType open, TokenType close, DiagnosticBag? diagnostics = null, string filePath = "main")
         {
             int count = 0;

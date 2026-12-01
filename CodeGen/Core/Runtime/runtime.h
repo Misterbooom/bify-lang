@@ -18,4 +18,6 @@ void gc_releaseWeak(void *ptr);
 void gc_releaseStrong(void *ptr);
 void *gc_upgradeWeak(void *ptr);
 void printStackTrace();
+void* raw_alloc(size_t size);
+void raw_free(void* ptr);
 #endif // STDC_H

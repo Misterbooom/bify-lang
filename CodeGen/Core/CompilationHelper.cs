@@ -11,7 +11,7 @@ namespace BifyLang.CodeGen.Core;
 
 public static class CompilationHelper
 {
-    public static AstModule ParseToAst(string filePath, DiagnosticBag? diagnostics = null)
+    public static List<Token> Tokenize(string filePath, DiagnosticBag? diagnostics = null)
     {
         DiagnosticBag bag = diagnostics ?? new DiagnosticBag();
         BifyDebug.SetLogFile("bify.log");
@@ -23,8 +23,16 @@ public static class CompilationHelper
         stopwatch.Stop();
         BifyDebug.Log($"Tokenization completed in {stopwatch.ElapsedMilliseconds} ms.{Environment.NewLine}{tokens.TokensToString()}");
 
-        string[] codeByLine = code.Split('\n');
-        stopwatch.Restart();
+        return tokens;
+    }
+
+    public static AstModule ParseToAst(string filePath, DiagnosticBag? diagnostics = null)
+    {
+        DiagnosticBag bag = diagnostics ?? new DiagnosticBag();
+        List<Token> tokens = Tokenize(filePath, bag);
+        string[] codeByLine = File.ReadAllText(filePath).Split('\n');
+
+        Stopwatch stopwatch = Stopwatch.StartNew();
         AstTree astParser = new(codeByLine, bag, filePath);
         AstNode node = astParser.ParseTokens(tokens);
         stopwatch.Stop();
@@ -35,11 +43,43 @@ public static class CompilationHelper
 
     public static void CompileFile(string filePath, string? outputFilePath = null, CompilerFlags flags = CompilerFlags.NONE)
     {
+        bool emitTokensJson = flags.HasFlag(CompilerFlags.EMIT_TOKENS_JSON);
+        bool emitTokens = flags.HasFlag(CompilerFlags.EMIT_TOKENS);
+        bool emitAstJson = flags.HasFlag(CompilerFlags.EMIT_AST_JSON);
+        bool emitAst = flags.HasFlag(CompilerFlags.EMIT_AST);
         string resolvedOutPath = outputFilePath ?? Path.ChangeExtension(filePath, ".out");
-        Console.WriteLine($"Compiling {resolvedOutPath}");
+
+        if (!emitAstJson && !emitTokensJson)
+            Console.WriteLine($"Compiling {resolvedOutPath}");
 
         DiagnosticBag diagnostics = new();
+
+        if (emitTokensJson || emitTokens)
+        {
+            List<Token> tokens = Tokenize(filePath, diagnostics);
+            string tokOutput = emitTokensJson ? tokens.TokensToJson() : tokens.TokensToString();
+            if (!string.IsNullOrWhiteSpace(outputFilePath))
+                File.WriteAllText(outputFilePath, tokOutput);
+            else
+                Console.WriteLine(tokOutput);
+
+            if (!emitAstJson && !emitAst && !flags.HasFlag(CompilerFlags.EXECUTE))
+                return;
+        }
+
         AstModule astModule = ParseToAst(filePath, diagnostics);
+
+        if (emitAstJson || emitAst)
+        {
+            string astOutput = emitAstJson ? astModule.ToJson() : astModule.ToString();
+            if (!string.IsNullOrWhiteSpace(outputFilePath))
+                File.WriteAllText(outputFilePath, astOutput);
+            else
+                Console.WriteLine(astOutput);
+
+            if (!flags.HasFlag(CompilerFlags.EXECUTE))
+                return;
+        }
 
         var compiler = new BifyCompiler();
         compiler.Compile(astModule, filePath, resolvedOutPath, flags, diagnostics);

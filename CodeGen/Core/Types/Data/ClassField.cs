@@ -33,13 +33,12 @@ public struct ClassField(
     public override string ToString()
     {
         string flags = Flags != FieldFlags.NONE ? $"{Flags} " : "";
-        string owner = DeclaringType is not null ? $"{DeclaringType.FullName}." : "";
         string slot = IsStatic
             ? (GlobalValue != default ? " [global]" : " [uninit-static]")
             : (Index >= 0 ? $" @{Index}" : "");
         string poison = IsPoison ? " [POISON]" : "";
 
-        return $"{AccessLevel} {flags}{owner}{Name}: {Type}{slot}{poison}";
+        return $"{AccessLevel} {flags}{Name}: {Type.Name}{slot}{poison}";
     }
 }
 

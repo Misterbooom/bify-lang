@@ -9,7 +9,7 @@ namespace BifyLang.CodeGen.Expressions;
 public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
 {
 
-    public TypedValue EmitExpression(AstNode node)
+    public TypedValue EmitExpression(AstNode node, BifyType? expectedType = null)
     {
         if (node is AstPoison || node.IsPoison)
         {
@@ -28,12 +28,13 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             AstCast cast => CastGen.EmitCast(_ctx, this, cast),
             AstUnaryOperator unaryOperator => new UnaryOpGen(_ctx).EmitUnaryOperator(unaryOperator),
             AstCall astCall => new CallGen(_ctx).EmitCall(astCall),
+            AstArray astArray => new ArrayGen(_ctx).EmitArray(astArray, expectedType),
             AstNew astNew => new NewGen(_ctx).EmitNew(astNew),
             AstMemberAccess astMemberAccess => new MemberAccessGen(_ctx).EmitMemberAccess(astMemberAccess),
-
+            AstIndexOperator astIndexOperator => new IndexOpGen(_ctx).EmitIndexOp(astIndexOperator),
             _ => Fail<TypedValue>($"'{node.Token.Value}' is not an expression", DiagnosticKind.SYNTAX, node),
         };
-        if (value.IsReference && node is AstCall or AstNew)
+        if (value.IsReference && node is AstCall or AstNew or AstArray)
         {
             _ctx.HeapControl.TrackTemp(value);
         }

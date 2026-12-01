@@ -22,7 +22,7 @@ namespace BifyLang.Ast.Handlers
                 Builder.FilePath
             );
 
-            List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(Builder.GetConditionTokens(), TokenType.COMMA);
+            List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(tokensInBrackets, TokenType.COMMA);
             bool isPoison = false;
             var args = BuildElements(splitedTokens, ref isPoison);
 

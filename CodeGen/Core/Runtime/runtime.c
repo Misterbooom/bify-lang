@@ -191,3 +191,17 @@ void *gc_upgradeWeak(void *ptr)
     (*strongCount)++;
     return ptr;
 }
+void* raw_alloc(size_t size)
+{
+    void* ptr = malloc(size);
+    if (ptr == NULL)
+    {
+        panic("Out of memory during raw_alloc", __LINE__);
+    }
+    return ptr;
+}
+
+void raw_free(void* ptr)
+{
+    free(ptr);
+}

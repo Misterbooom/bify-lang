@@ -35,6 +35,8 @@ public class HeapControl(CodeGenContext ctx)
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _gcReleaseStrong;
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _gcReleaseWeak;
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _gcUpgradeWeak;
+    private (LLVMTypeRef funcType, LLVMValueRef funcValue) _rawAlloc;
+    private (LLVMTypeRef funcType, LLVMValueRef funcValue) _rawFree;
 
     private LLVMTypeRef VoidPtrType => LLVMTypeRef.CreatePointer(_ctx.Context.Int8Type, 0);
 
@@ -99,6 +101,8 @@ public class HeapControl(CodeGenContext ctx)
 
     public void DefineRuntimeFunctions()
     {
+        DefineRawAlloc();
+        DefineRawFree();
         DefineGcAlloc();
         DefineGcRetainStrong();
         DefineGcRetainWeak();
@@ -114,6 +118,24 @@ public class HeapControl(CodeGenContext ctx)
         var funcVal = _ctx.Module.AddFunction("gc_alloc", funcType);
         _gcAlloc = (funcType, funcVal);
     }
+
+    private void DefineRawAlloc()
+    {
+
+        LLVMTypeRef[] paramTypes = [_ctx.Context.Int64Type];
+        var funcType = LLVMTypeRef.CreateFunction(VoidPtrType, paramTypes);
+        var funcVal = _ctx.Module.AddFunction("raw_alloc", funcType);
+        _rawAlloc = (funcType, funcVal);
+    }
+
+    private void DefineRawFree()
+    {
+        LLVMTypeRef[] paramTypes = [VoidPtrType];
+        var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
+        var funcVal = _ctx.Module.AddFunction("raw_free", funcType);
+        _rawFree = (funcType, funcVal);
+    }
+
 
     private void DefineGcRetainStrong()
     {
@@ -190,7 +212,17 @@ public class HeapControl(CodeGenContext ctx)
         LLVMValueRef[] args = [sizeVal, vtablePtr];
         return _ctx.Builder.BuildCall2(_gcAlloc.funcType, _gcAlloc.funcValue, args, "inst_ptr");
     }
+    public LLVMValueRef BuildRawAlloc(LLVMValueRef sizeVal)
+    {
+        LLVMValueRef[] args = [sizeVal];
+        return _ctx.Builder.BuildCall2(_rawAlloc.funcType, _rawAlloc.funcValue, args, "raw_ptr");
+    }
 
+    public void BuildRawFree(LLVMValueRef ptr)
+    {
+        LLVMValueRef[] args = [ptr];
+        _ctx.Builder.BuildCall2(_rawFree.funcType, _rawFree.funcValue, args);
+    }
     public void BuildArcStoreInit(LLVMValueRef targetPtr, TypedValue value, bool isTargetWeak)
     {
         var (storeVal, _) = PrepareArcValue(value, isTargetWeak);

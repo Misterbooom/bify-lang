@@ -1,10 +1,12 @@
 #nullable enable
 using System.Diagnostics.CodeAnalysis;
 using BifyLang.Ast;
+using BifyLang.CodeGen.Core.Class;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.Exceptions;
 using LLVMSharp;
+using LLVMSharp.Interop;
 using ArrayType = BifyLang.CodeGen.Core.Types.Data.ArrayType;
 
 namespace BifyLang.CodeGen.Core.Types.Service;
@@ -22,9 +24,6 @@ public static class TypeResolver
         {
             AstIdentifier id => FailIdentifier(id, ctx),
             AstMemberAccess memberAccess => FailMemberType(memberAccess, ctx),
-            AstIndexOperator indexOp => indexOp.IndexNode != null
-                ? ctx.Fail<BifyType>("fixed-size arrays are not supported", DiagnosticKind.TYPE, indexOp.IndexNode)
-                : Resolve(indexOp.TargetNode, ctx),
             _ => ctx.Fail<BifyType>($"invalid type '{typeNode?.Token.Value}'", DiagnosticKind.UNKNOWN, typeNode!)
         };
     }
@@ -44,7 +43,7 @@ public static class TypeResolver
         {
             AstIdentifier id => TryResolveIdentifier(id.Name, ctx.ModuleContext.Name, ctx, out resolvedType),
             AstMemberAccess memberAccess => TryResolveMemberType(memberAccess, ctx, out resolvedType),
-            AstIndexOperator indexOp => TryResolveArray(indexOp, ctx, out resolvedType),
+            AstIndexOperator indexOp => TryResolveArray(indexOp.TargetNode, ctx, out resolvedType),
             _ => FailTryResolve(out resolvedType)
         };
     }
@@ -91,21 +90,17 @@ public static class TypeResolver
         return false;
     }
 
-    private static bool TryResolveArray(
-        AstIndexOperator indexOp,
+    public static bool TryResolveArray(
+        AstNode targetNode,
         CodeGenContext ctx,
         [NotNullWhen(true)] out BifyType? resolvedType)
     {
-        if (indexOp.IndexNode != null)
-        {
-            resolvedType = null;
-            return false;
-        }
 
-        if (TryResolve(indexOp.TargetNode, ctx, out var targetType))
+
+        if (TryResolve(targetNode, ctx, out var targetType))
         {
             string elemName = targetType is ICompositeType comp ? comp.FullName : targetType.Name;
-            string arrayName = $"{elemName}[]";
+            string arrayName = $"{elemName}_arr";
 
             if (ctx.TypeRegistry.TryGetType(arrayName, out var existing))
             {
@@ -114,12 +109,18 @@ public static class TypeResolver
             }
 
             var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);
-            var arrayType = new ArrayType(arrayName, structType);
+            var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
+            var arrayType = new ArrayType(arrayName, pointerType, structType, targetType);
             ctx.TypeRegistry.Register(arrayName, arrayType);
             resolvedType = arrayType;
+
+            VTable vTable = new VTable();
+            VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(ctx, arrayType));
+            VTableBuilder.Build(vTable, ctx, arrayType.Name);
+            arrayType.VTable = vTable;
             return true;
         }
-
+        BifyDebug.Log("Dint resolved");
         resolvedType = null;
         return false;
     }

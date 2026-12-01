@@ -14,7 +14,7 @@ internal class Program
 {
     static Task<int> Main(string[] args)
     {
-        Console.OutputEncoding = Encoding.Unicode;
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
 
         var rawOut = new StreamWriter(Console.OpenStandardOutput())
         {
@@ -32,12 +32,20 @@ internal class Program
         var inputArgument = new Argument<FileInfo?>("input") { Arity = ArgumentArity.ZeroOrOne };
         var outputOption = new Option<FileInfo?>("output", aliases: ["--output", "-o"]);
         var execOption = new Option<bool>("exec", aliases: ["--exec", "-e"]);
+        var emitAstOption = new Option<bool>("emit-ast", aliases: ["--emit-ast"]);
+        var emitAstJsonOption = new Option<bool>("emit-ast-json", aliases: ["--emit-ast-json"]);
+        var emitTokensOption = new Option<bool>("emit-tokens", aliases: ["--emit-tokens"]);
+        var emitTokensJsonOption = new Option<bool>("emit-tokens-json", aliases: ["--emit-tokens-json"]);
 
         var rootCommand = new RootCommand("BifyLang Compiler")
         {
             inputArgument,
             outputOption,
-            execOption
+            execOption,
+            emitAstOption,
+            emitAstJsonOption,
+            emitTokensOption,
+            emitTokensJsonOption
         };
 
         rootCommand.SetAction(result =>
@@ -51,8 +59,17 @@ internal class Program
 
             FileInfo? output = result.GetValue(outputOption);
             bool exec = result.GetValue(execOption);
+            bool emitAst = result.GetValue(emitAstOption);
+            bool emitAstJson = result.GetValue(emitAstJsonOption);
+            bool emitTokens = result.GetValue(emitTokensOption);
+            bool emitTokensJson = result.GetValue(emitTokensJsonOption);
 
-            var compilerFlags = exec ? CompilerFlags.EXECUTE : CompilerFlags.NONE;
+            var compilerFlags = CompilerFlags.NONE;
+            if (exec) compilerFlags |= CompilerFlags.EXECUTE;
+            if (emitAst) compilerFlags |= CompilerFlags.EMIT_AST;
+            if (emitAstJson) compilerFlags |= CompilerFlags.EMIT_AST_JSON;
+            if (emitTokens) compilerFlags |= CompilerFlags.EMIT_TOKENS;
+            if (emitTokensJson) compilerFlags |= CompilerFlags.EMIT_TOKENS_JSON;
 
             CompilationHelper.CompileFile(input.FullName, output?.FullName, compilerFlags);
         });

@@ -72,10 +72,6 @@ public static class TypeCaster
         if (TryCastNumericImplicit(ctx, value, targetType, out var numeric))
             return numeric;
 
-        if (value.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind &&
-            targetType.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
-            return CastPointer(ctx, value, targetType, "conv_ptr");
-
         return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
             DiagnosticKind.TYPE);
     }

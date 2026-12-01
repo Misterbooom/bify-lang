@@ -1,12 +1,8 @@
-class Foo{
-
+func printArray(arr:int[]){
+    for (mut i = 0;i < 6;i++){
+        printf("%d, ", arr[i]);
+    }
 }
-class Secret {
-    public val i:int = 0; 
-}
-func main() -> int {
-    mut s = new Secret();
-    s = null;
-    val a = s.i;
-    return 0;
+func main() {
+    printArray([]);
 }
