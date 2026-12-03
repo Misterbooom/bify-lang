@@ -305,7 +305,7 @@ public class ArrayCodeGenTests : BifyTestBase
         func main() {
             val arr: i32[] = [10, 20, 30];
             val empty: i32[] = [];
-            printf("%d,%d,%d,%d\n", arr.length, arr.capacity, empty.length, empty.capacity);
+            printf("%d,%d,%d,%d\n", arr.len, arr.cap, empty.len, empty.cap);
         }
         """;
 
@@ -313,9 +313,9 @@ public class ArrayCodeGenTests : BifyTestBase
     }
 
     [Test]
-    [TestCase("mut arr: i32[] = [1, 2]; arr.length = 5;")]
-    [TestCase("mut arr: i32[] = [1, 2]; arr.capacity = 10;")]
-    [TestCase("[1, 2].length = 5;")]
+    [TestCase("mut arr: i32[] = [1, 2]; arr.len = 5;")]
+    [TestCase("mut arr: i32[] = [1, 2]; arr.cap = 10;")]
+    [TestCase("[1, 2].len = 5;")]
     public void ArrayLengthAndCapacity_AreConstFields(string body)
     {
         string code = $$"""
@@ -333,7 +333,7 @@ public class ArrayCodeGenTests : BifyTestBase
         string code = """
         func main() {
             val arr: i32[] = null;
-            val n = arr.length;
+            val n = arr.len;
         }
         """;
 

@@ -105,8 +105,8 @@ public static class ArrayHelper
     public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
     {
         var lenCapType = BifyType.CreateU64(ctx);
-        arrayType.Fields["length"] = new ClassField(
-            name: "length",
+        arrayType.Fields["len"] = new ClassField(
+            name: "len",
             type: lenCapType,
             value: null,
             accessLevel: AccessLevel.PUBLIC,
@@ -114,8 +114,8 @@ public static class ArrayHelper
             flags: FieldFlags.CONST,
             declaringType: arrayType);
 
-        arrayType.Fields["capacity"] = new ClassField(
-            name: "capacity",
+        arrayType.Fields["cap"] = new ClassField(
+            name: "cap",
             type: lenCapType,
             value: null,
             accessLevel: AccessLevel.PUBLIC,
