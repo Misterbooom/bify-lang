@@ -17,27 +17,29 @@ public static class TypeCaster
             return fromStruct.FullName == toStruct.FullName;
         }
 
-        if (from.Name == to.Name || from.Type == to.Type)
+        if (from.Name == to.Name)
             return true;
 
-        if (from.Name == "int" && to.Name == "float")
+        if (from.IsInteger && to.IsInteger)
+            return CanImplicitCastInteger(from, to);
+
+        if (from.Type == to.Type)
             return true;
 
-        if (from.Name == "int" && to.Name == "double")
+        if (from.IsInteger && to.Name is "float" or "double")
             return true;
 
         if (from.Name == "float" && to.Name == "double")
             return true;
 
-        if (from.Name == "bool" && to.Name == "int")
+        if (from.Name == "bool" && to.IsInteger)
             return true;
 
-        if (from.Name == "int" && to.Name == "bool")
+        if (from.IsInteger && to.Name == "bool")
             return true;
 
         if (from.Name == "null" && to.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return true;
-
 
         if (from.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind && to.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return true;
@@ -45,6 +47,19 @@ public static class TypeCaster
         return false;
     }
 
+    private static bool CanImplicitCastInteger(BifyType from, BifyType to)
+    {
+        if (from.IsSignedInteger && to.IsSignedInteger)
+            return from.IntegerBitWidth <= to.IntegerBitWidth;
+
+        if (from.IsUnsignedInteger && to.IsUnsignedInteger)
+            return from.IntegerBitWidth <= to.IntegerBitWidth;
+
+        if (from.IsUnsignedInteger && to.IsSignedInteger)
+            return from.IntegerBitWidth < to.IntegerBitWidth;
+
+        return false;
+    }
 
     public static TypedValue ImplicitCast(CodeGenContext ctx, TypedValue value, BifyType targetType)
     {
@@ -66,11 +81,14 @@ public static class TypeCaster
                 DiagnosticKind.TYPE);
         }
 
-        if (value.Type.Name == targetType.Name || value.Type.Type == targetType.Type)
+        if (value.Type.Name == targetType.Name)
             return value;
 
         if (TryCastNumericImplicit(ctx, value, targetType, out var numeric))
             return numeric;
+
+        if (!value.Type.IsInteger && !targetType.IsInteger && value.Type.Type == targetType.Type)
+            return value;
 
         return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
             DiagnosticKind.TYPE);
@@ -104,10 +122,10 @@ public static class TypeCaster
         if (TryCastNumericExplicit(ctx, value, targetType, out var numeric))
             return numeric;
 
-        if (value.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind && targetType.Name == "int")
+        if (value.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind && targetType.IsInteger)
             return new TypedValue(ctx.Builder.BuildPtrToInt(value.Value, targetType.Type, "cast_ptrtoi"), targetType);
 
-        if (value.Type.Name == "int" && targetType.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
+        if (value.Type.IsInteger && targetType.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return new TypedValue(ctx.Builder.BuildIntToPtr(value.Value, targetType.Type, "cast_itoptr"), targetType);
 
         return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'", DiagnosticKind.CAST);
@@ -140,10 +158,28 @@ public static class TypeCaster
         BifyType targetType,
         out TypedValue result)
     {
-        if (value.Type.Name == "int" && targetType.Name is "float" or "double")
+        if (value.Type.IsInteger && targetType.IsInteger && CanImplicitCastInteger(value.Type, targetType))
+        {
+            if (value.Type.IntegerBitWidth == targetType.IntegerBitWidth)
+            {
+                result = new TypedValue(value.Value, targetType);
+                return true;
+            }
+
+            var extended = value.Type.IsSignedInteger
+                ? ctx.Builder.BuildSExt(value.Value, targetType.Type, "conv_sext")
+                : ctx.Builder.BuildZExt(value.Value, targetType.Type, "conv_zext");
+            result = new TypedValue(extended, targetType);
+            return true;
+        }
+
+        if (value.Type.IsInteger && targetType.Name is "float" or "double")
         {
             var tag = targetType.Name == "float" ? "conv_itof" : "conv_itod";
-            result = new TypedValue(ctx.Builder.BuildSIToFP(value.Value, targetType.Type, tag), targetType);
+            var fp = value.Type.IsSignedInteger
+                ? ctx.Builder.BuildSIToFP(value.Value, targetType.Type, tag)
+                : ctx.Builder.BuildUIToFP(value.Value, targetType.Type, tag);
+            result = new TypedValue(fp, targetType);
             return true;
         }
 
@@ -153,13 +189,13 @@ public static class TypeCaster
             return true;
         }
 
-        if (value.Type.Name == "bool" && targetType.Name == "int")
+        if (value.Type.Name == "bool" && targetType.IsInteger)
         {
             result = new TypedValue(ctx.Builder.BuildZExt(value.Value, targetType.Type, "conv_btoi"), targetType);
             return true;
         }
 
-        if (value.Type.Name == "int" && targetType.Name == "bool")
+        if (value.Type.IsInteger && targetType.Name == "bool")
         {
             var zero = LLVMValueRef.CreateConstInt(value.Value.TypeOf, 0, false);
             result = new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntNE, value.Value, zero, "conv_itob"),
@@ -177,9 +213,33 @@ public static class TypeCaster
         BifyType targetType,
         out TypedValue result)
     {
-        if (value.Type.Name is "float" or "double" && targetType.Name is "int" or "char")
+        if (value.Type.IsInteger && targetType.IsInteger)
         {
-            result = new TypedValue(ctx.Builder.BuildFPToSI(value.Value, targetType.Type, "cast_fptosi"), targetType);
+            if (value.Type.IntegerBitWidth == targetType.IntegerBitWidth)
+            {
+                result = new TypedValue(value.Value, targetType);
+                return true;
+            }
+
+            if (value.Type.IntegerBitWidth > targetType.IntegerBitWidth)
+            {
+                result = new TypedValue(ctx.Builder.BuildTrunc(value.Value, targetType.Type, "cast_trunc"), targetType);
+                return true;
+            }
+
+            var extended = value.Type.IsSignedInteger
+                ? ctx.Builder.BuildSExt(value.Value, targetType.Type, "cast_sext")
+                : ctx.Builder.BuildZExt(value.Value, targetType.Type, "cast_zext");
+            result = new TypedValue(extended, targetType);
+            return true;
+        }
+
+        if (value.Type.Name is "float" or "double" && targetType.IsInteger)
+        {
+            var intVal = targetType.IsSignedInteger
+                ? ctx.Builder.BuildFPToSI(value.Value, targetType.Type, "cast_fptosi")
+                : ctx.Builder.BuildFPToUI(value.Value, targetType.Type, "cast_fptoui");
+            result = new TypedValue(intVal, targetType);
             return true;
         }
 
@@ -200,18 +260,6 @@ public static class TypeCaster
         if (value.Type.Name == "bool" && targetType.Name is "float" or "double")
         {
             result = new TypedValue(ctx.Builder.BuildUIToFP(value.Value, targetType.Type, "cast_uitofp"), targetType);
-            return true;
-        }
-
-        if (value.Type.Name == "int" && targetType.Name == "char")
-        {
-            result = new TypedValue(ctx.Builder.BuildTrunc(value.Value, targetType.Type, "cast_trunc"), targetType);
-            return true;
-        }
-
-        if (value.Type.Name == "char" && targetType.Name == "int")
-        {
-            result = new TypedValue(ctx.Builder.BuildSExt(value.Value, targetType.Type, "cast_sext"), targetType);
             return true;
         }
 

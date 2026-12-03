@@ -47,13 +47,13 @@ public class ModuleCodeGenTests : BifyTestBase
     public void PrivateFunction_SameModule_ExecutesCorrectly()
     {
         string code = """
-        private func helper(x: int) -> int {
+        private func helper(x: i32) -> i32 {
             return x * 2;
         }
-        func implicitHelper(x: int) -> int {
+        func implicitHelper(x: i32) -> i32 {
             return x + 5;
         }
-        func main() -> int {
+        func main() -> i32 {
             return helper(10) + implicitHelper(3);
         }
         """;
@@ -70,7 +70,7 @@ public class ModuleCodeGenTests : BifyTestBase
         try
         {
             File.WriteAllText(Path.Combine(tempDir, "math.bify"), """
-            public func addTwo(x: int) -> int {
+            public func addTwo(x: i32) -> i32 {
                 return x + 2;
             }
             """);
@@ -94,8 +94,8 @@ public class ModuleCodeGenTests : BifyTestBase
         }
     }
 
-    [TestCase("private func secret() -> int { return 1; }", "secret", TestName = "ExplicitPrivateFunction_CrossModule_Rejected")]
-    [TestCase("func internalFn() -> int { return 1; }", "internalFn", TestName = "ImplicitPrivateFunction_CrossModule_Rejected")]
+    [TestCase("private func secret() -> i32 { return 1; }", "secret", TestName = "ExplicitPrivateFunction_CrossModule_Rejected")]
+    [TestCase("func internalFn() -> i32 { return 1; }", "internalFn", TestName = "ImplicitPrivateFunction_CrossModule_Rejected")]
     public void PrivateFunction_CrossModule_Rejected(string modFunc, string fnName)
     {
         string tempDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
@@ -106,7 +106,7 @@ public class ModuleCodeGenTests : BifyTestBase
             string mainFile = Path.Combine(tempDir, "main.bify");
             File.WriteAllText(mainFile, $$"""
             import "./mod.bify";
-            func main() -> int {
+            func main() -> i32 {
                 return mod.{{fnName}}();
             }
             """);

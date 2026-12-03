@@ -1,22 +1,6 @@
 #ifndef STDC_H
 #define STDC_H
 #include <stddef.h>
-#include <stdint.h>
-
-typedef struct {
-    void **vtable;
-    uint32_t strong_count;
-    uint32_t weak_count;
-} ArcReference;
-
-typedef struct {
-    ArcReference base;
-    void *data;
-    size_t len;
-    size_t cap;
-    size_t element_size;
-} ArrayReference;
-
 typedef struct StackFrame
 {
     int line;
@@ -24,21 +8,16 @@ typedef struct StackFrame
 
 } StackFrame;
 
-void writeLine(int space, const char *file, int targetLine);
-void panic(const char *message, int line);
-void pushFrame(int line, const char *file);
-void *gc_alloc(size_t size, void *vtable);
-void gc_retainStrong(void *ptr);
-void gc_retainWeak(void *ptr);
-void gc_releaseWeak(void *ptr);
-void gc_releaseStrong(void *ptr);
-void *gc_upgradeWeak(void *ptr);
-void printStackTrace();
-void* raw_alloc(size_t size);
-void raw_free(void* ptr);
-void __bify_array_grow(ArrayReference *array);
-void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line);
-void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int isArc, int line);
-void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int line);
-ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int isArc, int line);
+void __bify_writeLine(int space, const char *file, int targetLine);
+void __bify_panic(const char *message, int line);
+void __bify_pushFrame(int line, const char *file);
+void *__bify_gc_alloc(size_t size, void *vtable);
+void __bify_gc_retainStrong(void *ptr);
+void __bify_gc_retainWeak(void *ptr);
+void __bify_gc_releaseWeak(void *ptr);
+void __bify_gc_releaseStrong(void *ptr);
+void *__bify_gc_upgradeWeak(void *ptr);
+void __bify_printStackTrace();
+void* __bify_raw_alloc(size_t size);
+void __bify_raw_free(void* ptr);
 #endif // STDC_H

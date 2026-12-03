@@ -11,7 +11,7 @@ public class ExecutionTests : BifyTestBase
     public void E2E_HelloWorldPrintf()
     {
         AssertExecution("""
-        func main() -> int {
+        func main() -> i32 {
             printf("Hello %s\n", "Bify");
             return 0;
         }
@@ -22,10 +22,10 @@ public class ExecutionTests : BifyTestBase
     public void E2E_ArithmeticAndVariables()
     {
         AssertExecution("""
-        func main() -> int {
-            val a: int = 10;
-            val b: int = 25;
-            val sum: int = a + b;
+        func main() -> i32 {
+            val a: i32 = 10;
+            val b: i32 = 25;
+            val sum: i32 = a + b;
             printf("%d\n", sum);
             return 0;
         }
@@ -36,9 +36,9 @@ public class ExecutionTests : BifyTestBase
     public void E2E_ForLoopSum()
     {
         AssertExecution("""
-        func main() -> int {
-            mut sum: int = 0;
-            for (mut i: int = 0; i < 100; i++) {
+        func main() -> i32 {
+            mut sum: i32 = 0;
+            for (mut i: i32 = 0; i < 100; i++) {
                 sum += i;
             }
             printf("%d\n", sum);
@@ -51,21 +51,21 @@ public class ExecutionTests : BifyTestBase
     public void E2E_PascalCoefficients()
     {
         AssertExecution("""
-        func pascal(row: int, col: int) -> int {
-            mut result: int = 1;
-            mut i: int = 1;
+        func pascal(row: i32, col: i32) -> i32 {
+            mut result: i32 = 1;
+            mut i: i32 = 1;
             while (i <= col) {
-                val num: int = (row - i) + 1;
+                val num: i32 = (row - i) + 1;
                 result = (result * num) / i;
                 i++;
             }
             return result;
         }
 
-        func main() -> int {
-            val p0: int = pascal(4, 0);
-            val p2: int = pascal(4, 2);
-            val p4: int = pascal(4, 4);
+        func main() -> i32 {
+            val p0: i32 = pascal(4, 0);
+            val p2: i32 = pascal(4, 2);
+            val p4: i32 = pascal(4, 4);
             printf("%d %d %d\n", p0, p2, p4);
             return 0;
         }
@@ -76,7 +76,7 @@ public class ExecutionTests : BifyTestBase
     public void E2E_SwitchBranching()
     {
         AssertExecution("""
-        func evaluate(x: int) -> int {
+        func evaluate(x: i32) -> i32 {
             switch (x) {
                 case 1: { return 100; }
                 case 2: { return 200; }
@@ -84,10 +84,10 @@ public class ExecutionTests : BifyTestBase
             }
         }
 
-        func main() -> int {
-            val r1: int = evaluate(1);
-            val r2: int = evaluate(2);
-            val r3: int = evaluate(5);
+        func main() -> i32 {
+            val r1: i32 = evaluate(1);
+            val r2: i32 = evaluate(2);
+            val r3: i32 = evaluate(5);
             printf("%d %d %d\n", r1, r2, r3);
             return 0;
         }
@@ -99,18 +99,18 @@ public class ExecutionTests : BifyTestBase
     {
         AssertExecution("""
         class Calculator {
-            public mut multiplier: int;
-            public constructor(m: int) {
+            public mut multiplier: i32;
+            public constructor(m: i32) {
                 this.multiplier = m;
             }
-            public func multiply(x: int) -> int {
+            public func multiply(x: i32) -> i32 {
                 return x * this.multiplier;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val calc: Calculator = new Calculator(7);
-            val res: int = calc.multiply(6);
+            val res: i32 = calc.multiply(6);
             printf("%d\n", res);
             return 0;
         }
@@ -122,20 +122,20 @@ public class ExecutionTests : BifyTestBase
     {
         AssertExecution("""
         class Animal {
-            public virtual func speak() -> int {
+            public virtual func speak() -> i32 {
                 return 1;
             }
         }
 
         class Dog : Animal {
-            public override func speak() -> int {
+            public override func speak() -> i32 {
                 return 2;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val a: Animal = new Dog();
-            val sound: int = a.speak();
+            val sound: i32 = a.speak();
             printf("%d\n", sound);
             return 0;
         }
@@ -147,16 +147,16 @@ public class ExecutionTests : BifyTestBase
     {
         AssertExecution("""
         class Node {
-            public mut value: int;
-            public constructor(v: int) {
+            public mut value: i32;
+            public constructor(v: i32) {
                 this.value = v;
             }
-            public func getValue() -> int {
+            public func getValue() -> i32 {
                 return this.value;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val strong: Node = new Node(99);
             weak val w: Node = strong;
             val recovered: Node = w;

@@ -12,7 +12,7 @@ public class VisibilityTests : BifyTestBase
     {
         string code = """
         private class Secret {}
-        private struct Data { mut x: int; }
+        private struct Data { mut x: i32; }
         func useSecret(s: Secret, d: Data) -> Secret {
             return s;
         }
@@ -28,7 +28,7 @@ public class VisibilityTests : BifyTestBase
     {
         string code = """
         private class Inner {}
-        private struct InnerVal { mut v: int; }
+        private struct InnerVal { mut v: i32; }
         class Holder {
             public mut inner: Inner;
             public val data: InnerVal;
@@ -57,7 +57,7 @@ public class VisibilityTests : BifyTestBase
     {
         string code = """
         private class Secret {}
-        private struct SecretVal { mut x: int; }
+        private struct SecretVal { mut x: i32; }
         public class Api {
             private val s: Secret;
             private func helper(v: SecretVal) -> Secret {
@@ -95,7 +95,7 @@ public class VisibilityTests : BifyTestBase
     {
         string code = """
         public class PubClass {}
-        public struct PubStruct { mut x: int; }
+        public struct PubStruct { mut x: i32; }
         public func echo(c: PubClass, s: PubStruct) -> PubClass {
             return c;
         }
@@ -116,7 +116,7 @@ public class VisibilityTests : BifyTestBase
         """, DiagnosticKind.ATTRIBUTE);
 
         AssertCompileError("""
-        private struct SecretVal { mut x: int; }
+        private struct SecretVal { mut x: i32; }
         public func leak() -> SecretVal { return new SecretVal(x: 1); }
         func main() {}
         """, DiagnosticKind.ATTRIBUTE);
@@ -132,7 +132,7 @@ public class VisibilityTests : BifyTestBase
         """, DiagnosticKind.ATTRIBUTE);
 
         AssertCompileError("""
-        private struct SecretVal { mut x: int; }
+        private struct SecretVal { mut x: i32; }
         public func take(s: SecretVal) {}
         func main() {}
         """, DiagnosticKind.ATTRIBUTE);
@@ -158,7 +158,7 @@ public class VisibilityTests : BifyTestBase
     public void PublicClass_VisibleMethod_TakingPrivateParam_Rejected(string access)
     {
         string code = $$"""
-        private struct SecretVal { mut x: int; }
+        private struct SecretVal { mut x: i32; }
         public class Api {
             {{access}} func take(v: SecretVal) {}
         }
@@ -201,7 +201,7 @@ public class VisibilityTests : BifyTestBase
     public void PublicStruct_PublicMethodAndField_PrivateType_Rejected()
     {
         AssertCompileError("""
-        private struct SecretVal { mut x: int; }
+        private struct SecretVal { mut x: i32; }
         public struct ApiStruct {
             public mut v: SecretVal;
         }
@@ -209,7 +209,7 @@ public class VisibilityTests : BifyTestBase
         """, DiagnosticKind.ATTRIBUTE);
 
         AssertCompileError("""
-        private struct SecretVal { mut x: int; }
+        private struct SecretVal { mut x: i32; }
         public struct ApiStruct {
             public func leak() -> SecretVal { return new SecretVal(x: 1); }
         }

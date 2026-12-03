@@ -30,7 +30,7 @@ public class NewAndClassBuilderTests : BifyTestBase
     {
         string code = """
         class Config {
-            public val port: int = 8080;
+            public val port: i32 = 8080;
             public val ratio: float = 1.5;
             public val active: bool = true;
         }
@@ -48,7 +48,7 @@ public class NewAndClassBuilderTests : BifyTestBase
     {
         string code = """
         class Node {
-            public val value: int;
+            public val value: i32;
             public val next: Node;
         }
         func test() {
@@ -65,8 +65,8 @@ public class NewAndClassBuilderTests : BifyTestBase
     {
         string code = """
         class Service {
-            public val port: int;
-            public constructor(p: int) {
+            public val port: i32;
+            public constructor(p: i32) {
             }
         }
         func test() {
@@ -83,10 +83,10 @@ public class NewAndClassBuilderTests : BifyTestBase
     {
         string code = """
         class Base {
-            public val a: int = 1;
+            public val a: i32 = 1;
         }
         class Derived : Base {
-            public val b: int = 2;
+            public val b: i32 = 2;
         }
         func test() {
             val d: Derived = new Derived();
@@ -99,13 +99,13 @@ public class NewAndClassBuilderTests : BifyTestBase
 
     [Test]
     public void New_NonClassType_Throws() =>
-        AssertCompileError("func test() { val x: int = new int(); }", DiagnosticKind.TYPE);
+        AssertCompileError("func test() { val x: i32 = new i32(); }", DiagnosticKind.TYPE);
 
     [Test]
     public void New_ConstructorArgumentMismatch_Throws() =>
         AssertCompileError("""
         class Point {
-            public constructor(a: int, b: int) {}
+            public constructor(a: i32, b: i32) {}
         }
         func test() {
             val p: Point = new Point(10);

@@ -24,7 +24,7 @@ public class ExpressionCodeGenTests : BifyTestBase
 
         TypedValue result = dispatcher.EmitExpression(node);
 
-        Assert.That(result.Type.Name, Is.EqualTo("int"));
+        Assert.That(result.Type.Name, Is.EqualTo("i32"));
         Assert.That(result.Type.Type.Kind, Is.EqualTo(LLVMTypeKind.LLVMIntegerTypeKind));
         Assert.That(result.Type.Type.IntWidth, Is.EqualTo(32));
         Assert.That(result.Value.ConstIntSExt, Is.EqualTo(42));
@@ -98,14 +98,14 @@ public class ExpressionCodeGenTests : BifyTestBase
     public void ExprCodeGen_IdentifierLookup()
     {
         using var h = CreateExprContext("testLookup");
-        var intType = BifyType.CreateInt(h.Ctx);
+        var intType = BifyType.CreateI32(h.Ctx);
         var alloca = h.Ctx.Builder.BuildAlloca(intType.Type, "x");
         h.Ctx.CurrentScope.Define("x", alloca, intType);
 
         var idNode = new AstIdentifier(new Token(TokenType.IDENTIFIER, "x"), "x");
         TypedValue result = h.Dispatcher.EmitExpression(idNode);
 
-        Assert.That(result.Type.Name, Is.EqualTo("int"));
+        Assert.That(result.Type.Name, Is.EqualTo("i32"));
         Assert.That(result.Type.Type.Kind, Is.EqualTo(LLVMTypeKind.LLVMIntegerTypeKind));
         Assert.That(result.Value.Handle, Is.Not.EqualTo(IntPtr.Zero));
     }
@@ -135,7 +135,7 @@ public class ExpressionCodeGenTests : BifyTestBase
         var mulNode = new AstBinaryOp(new Token(TokenType.MUL, "*"), fLeft, fRight);
         TypedValue mulResult = h.Dispatcher.EmitExpression(mulNode);
 
-        Assert.That(addResult.Type.Name, Is.EqualTo("int"));
+        Assert.That(addResult.Type.Name, Is.EqualTo("i32"));
         Assert.That(addResult.Value.Handle, Is.Not.EqualTo(IntPtr.Zero));
         Assert.That(mulResult.Type.Name, Is.EqualTo("float"));
         Assert.That(mulResult.Value.Handle, Is.Not.EqualTo(IntPtr.Zero));
@@ -176,13 +176,13 @@ public class ExpressionCodeGenTests : BifyTestBase
     public void ExprCodeGen_ExplicitCastFloatToInt()
     {
         using var h = CreateExprContext("testCastFtoI");
-        var typeNode = new AstIdentifier(new Token(TokenType.IDENTIFIER, "int"), "int");
+        var typeNode = new AstIdentifier(new Token(TokenType.IDENTIFIER, "i32"), "i32");
         var valNode = new AstFloat(new Token(TokenType.NUMBER, "3.14"), 3.14f);
-        var castNode = new AstCast(new Token(TokenType.IDENTIFIER, "int"), typeNode, valNode);
+        var castNode = new AstCast(new Token(TokenType.IDENTIFIER, "i32"), typeNode, valNode);
 
         TypedValue result = h.Dispatcher.EmitExpression(castNode);
 
-        Assert.That(result.Type.Name, Is.EqualTo("int"));
+        Assert.That(result.Type.Name, Is.EqualTo("i32"));
         Assert.That(result.Type.Type.Kind, Is.EqualTo(LLVMTypeKind.LLVMIntegerTypeKind));
         Assert.That(result.Type.Type.IntWidth, Is.EqualTo(32));
         Assert.That(result.Value.Handle, Is.Not.EqualTo(IntPtr.Zero));
@@ -238,13 +238,13 @@ public class ExpressionCodeGenTests : BifyTestBase
     public void ExprCodeGen_ExplicitCastIntToChar()
     {
         using var h = CreateExprContext("testCastItoC");
-        var typeNode = new AstIdentifier(new Token(TokenType.IDENTIFIER, "char"), "char");
+        var typeNode = new AstIdentifier(new Token(TokenType.IDENTIFIER, "i8"), "i8");
         var valNode = new AstInteger(new Token(TokenType.NUMBER, "65"), 65);
-        var castNode = new AstCast(new Token(TokenType.IDENTIFIER, "char"), typeNode, valNode);
+        var castNode = new AstCast(new Token(TokenType.IDENTIFIER, "i8"), typeNode, valNode);
 
         TypedValue result = h.Dispatcher.EmitExpression(castNode);
 
-        Assert.That(result.Type.Name, Is.EqualTo("char"));
+        Assert.That(result.Type.Name, Is.EqualTo("i8"));
         Assert.That(result.Type.Type.Kind, Is.EqualTo(LLVMTypeKind.LLVMIntegerTypeKind));
         Assert.That(result.Type.Type.IntWidth, Is.EqualTo(8));
         Assert.That(result.Value.Handle, Is.Not.EqualTo(IntPtr.Zero));

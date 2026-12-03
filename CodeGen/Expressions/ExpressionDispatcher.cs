@@ -18,7 +18,7 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
 
         TypedValue value = node switch
         {
-            AstInteger integer => LiteralGen.EmitInteger(_ctx, integer),
+            AstInteger integer => LiteralGen.EmitInteger(_ctx, integer, expectedType),
             AstFloat floatNode => LiteralGen.EmitFloat(_ctx, floatNode),
             AstBoolean boolean => LiteralGen.EmitBool(_ctx, boolean),
             AstString str => LiteralGen.EmitString(_ctx, str),

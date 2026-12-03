@@ -20,7 +20,7 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
         string varName = varDecl.AssignmentNode.Left.Token.Value;
         if (varDecl.IsPoison || varDecl.AssignmentNode.Right is AstPoison)
         {
-            _ctx.CurrentScope.DefinePoison(varName, BifyType.CreateInt(_ctx));
+            _ctx.CurrentScope.DefinePoison(varName, BifyType.CreateI32(_ctx));
             return;
         }
         try
@@ -56,7 +56,7 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
         }
         catch (BifyCompilationException)
         {
-            _ctx.CurrentScope.DefinePoison(varName, BifyType.CreateInt(_ctx));
+            _ctx.CurrentScope.DefinePoison(varName, BifyType.CreateI32(_ctx));
             throw;
         }
     }

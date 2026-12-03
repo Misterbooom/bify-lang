@@ -13,7 +13,7 @@ public class ClassLayoutTests : BifyTestBase
     {
         string code = """
         class Base {
-            public val x: int;
+            public val x: i32;
             public val y: float;
         }
         class Derived : Base {
@@ -38,7 +38,7 @@ public class ClassLayoutTests : BifyTestBase
         Assert.That(baseType.StructType.StructElementTypesCount, Is.EqualTo(5));
         Assert.That(derivedType.StructType.StructElementTypesCount, Is.EqualTo(6));
 
-        Assert.That(baseType.Fields["x"].Type.Name, Is.EqualTo("int"));
+        Assert.That(baseType.Fields["x"].Type.Name, Is.EqualTo("i32"));
         Assert.That(baseType.Fields["y"].Type.Name, Is.EqualTo("float"));
         Assert.That(derivedType.Fields["z"].Type.Name, Is.EqualTo("bool"));
     }
@@ -48,11 +48,11 @@ public class ClassLayoutTests : BifyTestBase
     {
         string code = """
         class Animal {
-            public virtual func speak() -> int { return 1; }
-            public func walk() -> int { return 0; }
+            public virtual func speak() -> i32 { return 1; }
+            public func walk() -> i32 { return 0; }
         }
         class Dog : Animal {
-            public override func speak() -> int { return 2; }
+            public override func speak() -> i32 { return 2; }
             public virtual func bark() {}
         }
         func main() {}
@@ -121,11 +121,11 @@ public class ClassLayoutTests : BifyTestBase
 
     [Test]
     public void ClassLayout_OverrideSignatureMismatch_Throws() =>
-        AssertCompileError("class A { public virtual func bar(x: int) -> int { return x; } } class B : A { public override func bar(x: int) -> float { return 0.0; } } func main() {}", DiagnosticKind.TYPE);
+        AssertCompileError("class A { public virtual func bar(x: i32) -> i32 { return x; } } class B : A { public override func bar(x: i32) -> float { return 0.0; } } func main() {}", DiagnosticKind.TYPE);
 
     [Test]
     public void ClassLayout_DuplicateField_Throws() =>
-        AssertCompileError("class A { public val x: int; } class B : A { public val x: int; } func main() {}", DiagnosticKind.NAME);
+        AssertCompileError("class A { public val x: i32; } class B : A { public val x: i32; } func main() {}", DiagnosticKind.NAME);
 
     [Test]
     public void ClassLayout_ConstructorCannotBeVirtual_Throws() =>

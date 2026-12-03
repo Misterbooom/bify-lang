@@ -68,8 +68,16 @@ public class BinaryOpGen
 
     public static TypedValue EmitBinary(CodeGenContext ctx, TokenType op, TypedValue left, TypedValue right, AstNode? node = null)
     {
-        if (left.Type.Name == "int" && right.Type.Name == "int")
-            return EmitIntBinary(ctx, op, left.Value, right.Value, node);
+        if (left.Type.IsInteger && right.Type.IsInteger)
+        {
+            var commonType = ResolveCommonIntegerType(left.Type, right.Type);
+            if (commonType == null)
+                return ctx.Fail<TypedValue>($"Operator '{op}' is not supported between '{left.Type.Name}' and '{right.Type.Name}'", DiagnosticKind.TYPE, node);
+
+            var leftVal = TypeCaster.ImplicitCast(ctx, left, commonType).Value;
+            var rightVal = TypeCaster.ImplicitCast(ctx, right, commonType).Value;
+            return EmitIntBinary(ctx, op, leftVal, rightVal, commonType, node);
+        }
 
         if (left.Type.Name is "float" or "double" || right.Type.Name is "float" or "double")
         {
@@ -94,10 +102,21 @@ public class BinaryOpGen
         return ctx.Fail<TypedValue>($"Operator '{op}' is not supported between '{left.Type.Name}' and '{right.Type.Name}'", DiagnosticKind.TYPE);
     }
 
-    private static TypedValue EmitIntBinary(CodeGenContext ctx, TokenType op, LLVMValueRef left, LLVMValueRef right, AstNode? node)
+    private static BifyType? ResolveCommonIntegerType(BifyType left, BifyType right)
     {
-        var intType = BifyType.CreateInt(ctx);
+        if (left.Name == right.Name)
+            return left;
+        if (TypeCaster.CanImplicitCast(left, right))
+            return right;
+        if (TypeCaster.CanImplicitCast(right, left))
+            return left;
+        return null;
+    }
+
+    private static TypedValue EmitIntBinary(CodeGenContext ctx, TokenType op, LLVMValueRef left, LLVMValueRef right, BifyType intType, AstNode? node)
+    {
         var boolType = BifyType.CreateBool(ctx);
+        bool signed = intType.IsSignedInteger;
 
         switch (op)
         {
@@ -109,23 +128,23 @@ public class BinaryOpGen
                 return new TypedValue(ctx.Builder.BuildMul(left, right, "multmp"), intType);
             case TokenType.DIV:
                 ctx.RuntimePanic.EmitDivByZeroCheck(right, intType, node);
-                return new TypedValue(ctx.Builder.BuildSDiv(left, right, "divtmp"), intType);
+                return new TypedValue(signed ? ctx.Builder.BuildSDiv(left, right, "divtmp") : ctx.Builder.BuildUDiv(left, right, "divtmp"), intType);
             case TokenType.MOD:
                 ctx.RuntimePanic.EmitDivByZeroCheck(right, intType, node);
-                return new TypedValue(ctx.Builder.BuildSRem(left, right, "modtmp"), intType);
+                return new TypedValue(signed ? ctx.Builder.BuildSRem(left, right, "modtmp") : ctx.Builder.BuildURem(left, right, "modtmp"), intType);
 
             case TokenType.EQ or TokenType.EQEQ:
                 return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, left, right, "eqtmp"), boolType);
             case TokenType.NEQ:
                 return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntNE, left, right, "neqtmp"), boolType);
             case TokenType.LT:
-                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLT, left, right, "lttmp"), boolType);
+                return new TypedValue(ctx.Builder.BuildICmp(signed ? LLVMIntPredicate.LLVMIntSLT : LLVMIntPredicate.LLVMIntULT, left, right, "lttmp"), boolType);
             case TokenType.LTE or TokenType.LTEQ:
-                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLE, left, right, "ltetmp"), boolType);
+                return new TypedValue(ctx.Builder.BuildICmp(signed ? LLVMIntPredicate.LLVMIntSLE : LLVMIntPredicate.LLVMIntULE, left, right, "ltetmp"), boolType);
             case TokenType.GT:
-                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSGT, left, right, "gttmp"), boolType);
+                return new TypedValue(ctx.Builder.BuildICmp(signed ? LLVMIntPredicate.LLVMIntSGT : LLVMIntPredicate.LLVMIntUGT, left, right, "gttmp"), boolType);
             case TokenType.GTE or TokenType.GTEQ:
-                return new TypedValue(ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSGE, left, right, "gtetmp"), boolType);
+                return new TypedValue(ctx.Builder.BuildICmp(signed ? LLVMIntPredicate.LLVMIntSGE : LLVMIntPredicate.LLVMIntUGE, left, right, "gtetmp"), boolType);
 
             case TokenType.BIT_AND or TokenType.BITAND:
                 return new TypedValue(ctx.Builder.BuildAnd(left, right, "andtmp"), intType);

@@ -18,10 +18,10 @@ public class PanicTests : BifyTestBase
     public void E2E_IntDivisionByZero_PanicsWithLineAndMessage()
     {
         AssertPanic("""
-        func main() -> int {
-            val a: int = 10;
-            val b: int = 0;
-            val c: int = a / b;
+        func main() -> i32 {
+            val a: i32 = 10;
+            val b: i32 = 0;
+            val c: i32 = a / b;
             return c;
         }
         """, "division by zero", 4);
@@ -31,10 +31,10 @@ public class PanicTests : BifyTestBase
     public void E2E_IntModuloByZero_PanicsWithLineAndMessage()
     {
         AssertPanic("""
-        func main() -> int {
-            val a: int = 10;
-            val b: int = 0;
-            val c: int = a % b;
+        func main() -> i32 {
+            val a: i32 = 10;
+            val b: i32 = 0;
+            val c: i32 = a % b;
             return c;
         }
         """, "division by zero", 4);
@@ -44,9 +44,9 @@ public class PanicTests : BifyTestBase
     public void E2E_CompoundDivisionAssignmentByZero_PanicsWithLineAndMessage()
     {
         AssertPanic("""
-        func main() -> int {
-            mut a: int = 10;
-            val b: int = 0;
+        func main() -> i32 {
+            mut a: i32 = 10;
+            val b: i32 = 0;
             a /= b;
             return a;
         }
@@ -57,7 +57,7 @@ public class PanicTests : BifyTestBase
     public void E2E_FloatDivisionByZero_PanicsWithLineAndMessage()
     {
         AssertPanic("""
-        func main() -> int {
+        func main() -> i32 {
             val a: float = 10.0;
             val b: float = 0.0;
             val c: float = a / b;
@@ -70,7 +70,7 @@ public class PanicTests : BifyTestBase
     public void E2E_DoubleDivisionByZero_PanicsWithLineAndMessage()
     {
         AssertPanic("""
-        func main() -> int {
+        func main() -> i32 {
             val a: double = 10.0;
             val b: double = 0.0;
             val c: double = a / b;
@@ -83,9 +83,9 @@ public class PanicTests : BifyTestBase
     public void E2E_NonZeroDivisionAndModulo_Succeeds()
     {
         AssertExecution("""
-        func main() -> int {
-            val a: int = 21;
-            val b: int = 4;
+        func main() -> i32 {
+            val a: i32 = 21;
+            val b: i32 = 4;
             printf("%d %d\n", a / b, a % b);
             return 0;
         }
@@ -97,13 +97,13 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Box {
-            public mut x: int;
-            public constructor(x: int) { this.x = x; }
+            public mut x: i32;
+            public constructor(x: i32) { this.x = x; }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val b: Box = null;
-            val v: int = b.x;
+            val v: i32 = b.x;
             return v;
         }
         """, "null pointer dereference", 8);
@@ -114,11 +114,11 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Box {
-            public mut x: int;
-            public constructor(x: int) { this.x = x; }
+            public mut x: i32;
+            public constructor(x: i32) { this.x = x; }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val b: Box = null;
             b.x = 42;
             return 0;
@@ -131,16 +131,16 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Box {
-            public mut x: int;
-            public constructor(x: int) { this.x = x; }
+            public mut x: i32;
+            public constructor(x: i32) { this.x = x; }
         }
 
         func getNull() -> Box {
             return null;
         }
 
-        func main() -> int {
-            val v: int = getNull().x;
+        func main() -> i32 {
+            val v: i32 = getNull().x;
             return v;
         }
         """, "null pointer dereference", 11);
@@ -151,8 +151,8 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Inner {
-            public mut value: int;
-            public constructor(v: int) { this.value = v; }
+            public mut value: i32;
+            public constructor(v: i32) { this.value = v; }
         }
 
         class Outer {
@@ -160,9 +160,9 @@ public class PanicTests : BifyTestBase
             public constructor() { this.inner = null; }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val root: Outer = new Outer();
-            val v: int = root.inner.value;
+            val v: i32 = root.inner.value;
             return v;
         }
         """, "null pointer dereference", 13);
@@ -173,17 +173,17 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Box {
-            public mut x: int;
-            public constructor(x: int) { this.x = x; }
+            public mut x: i32;
+            public constructor(x: i32) { this.x = x; }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             weak mut w: Box = null;
             if (true) {
                 val b: Box = new Box(99);
                 w = b;
             }
-            val v: int = w.x;
+            val v: i32 = w.x;
             return v;
         }
         """, "null pointer dereference", 12);
@@ -194,12 +194,12 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Greeter {
-            public func greet() -> int {
+            public func greet() -> i32 {
                 return 1;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val g: Greeter = null;
             return g.greet();
         }
@@ -211,12 +211,12 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Base {
-            public virtual func calc() -> int {
+            public virtual func calc() -> i32 {
                 return 1;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val b: Base = null;
             return b.calc();
         }
@@ -228,12 +228,12 @@ public class PanicTests : BifyTestBase
     {
         AssertPanic("""
         class Greeter {
-            public func greet() -> int {
+            public func greet() -> i32 {
                 return 1;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             weak mut w: Greeter = null;
             if (true) {
                 val g: Greeter = new Greeter();
@@ -249,22 +249,22 @@ public class PanicTests : BifyTestBase
     {
         AssertExecution("""
         class Counter {
-            public static mut count: int = 10;
-            public static func inc() -> int {
+            public static mut count: i32 = 10;
+            public static func inc() -> i32 {
                 Counter.count = Counter.count + 1;
                 return Counter.count;
             }
         }
 
         struct Point {
-            mut x: int;
-            mut y: int;
-            public func sum() -> int {
+            mut x: i32;
+            mut y: i32;
+            public func sum() -> i32 {
                 return this.x + this.y;
             }
         }
 
-        func main() -> int {
+        func main() -> i32 {
             val p: Point = new Point(x: 3, y: 4);
             printf("%d %d\n", Counter.inc(), p.sum());
             return 0;
@@ -277,19 +277,19 @@ public class PanicTests : BifyTestBase
     {
         using var m = Bify.Compile("""
         class Box {
-            public mut x: int;
-            public constructor(x: int) { this.x = x; }
-            public func getX() -> int { return this.x; }
+            public mut x: i32;
+            public constructor(x: i32) { this.x = x; }
+            public func getX() -> i32 { return this.x; }
         }
 
-        func test(a: int, b: int, box: Box) -> int {
-            val q: int = a / b;
+        func test(a: i32, b: i32, box: Box) -> i32 {
+            val q: i32 = a / b;
             return q + box.x + box.getX();
         }
         """);
         m.AssertValid();
         string ir = m.IR;
-        Assert.That(ir, Does.Contain("declare void @panic(ptr, i32)"));
+        Assert.That(ir, Does.Contain("declare void @__bify_panic(ptr, i32)"));
         Assert.That(ir, Does.Contain("panic.div_zero"));
         Assert.That(ir, Does.Contain("panic.null_ref"));
         Assert.That(ir, Does.Contain("unreachable"));

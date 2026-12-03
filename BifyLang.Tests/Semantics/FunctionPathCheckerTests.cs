@@ -47,85 +47,85 @@ public class FunctionPathCheckerTests : BifyTestBase
     [Test]
     public void PathCheck_SimpleReturn()
     {
-        AssertSuccess("func getVal() -> int { return 42; }");
+        AssertSuccess("func getVal() -> i32 { return 42; }");
     }
 
     [Test]
     public void PathCheck_IfElseBothReturn()
     {
-        AssertSuccess("func max(a: int, b: int) -> int { if (a > b) { return a; } else { return b; } }");
+        AssertSuccess("func max(a: i32, b: i32) -> i32 { if (a > b) { return a; } else { return b; } }");
     }
 
     [Test]
     public void PathCheck_IfElseIfElseAllReturn()
     {
-        AssertSuccess("func sign(x: int) -> int { if (x > 0) { return 1; } else if (x < 0) { return -1; } else { return 0; } }");
+        AssertSuccess("func sign(x: i32) -> i32 { if (x > 0) { return 1; } else if (x < 0) { return -1; } else { return 0; } }");
     }
 
     [Test]
     public void PathCheck_VoidNoReturn()
     {
-        AssertSuccess("func doWork() { val a: int = 1; val b: int = 2; }");
+        AssertSuccess("func doWork() { val a: i32 = 1; val b: i32 = 2; }");
     }
 
     [Test]
     public void PathCheck_VoidEmptyReturn()
     {
-        AssertSuccess("func doWork(a: int) { if (a > 0) { return; } val b: int = 2; }");
+        AssertSuccess("func doWork(a: i32) { if (a > 0) { return; } val b: i32 = 2; }");
     }
 
     [Test]
     public void PathCheck_EarlyReturnDeadCodePruned()
     {
-        AssertSuccess("func compute() -> int { return 100; val dead: int = 50; }");
+        AssertSuccess("func compute() -> i32 { return 100; val dead: i32 = 50; }");
     }
 
     [Test]
     public void PathCheck_InfiniteWhileReturns()
     {
-        AssertSuccess("func loopForever() -> int { while (true) { return 1; } }");
+        AssertSuccess("func loopForever() -> i32 { while (true) { return 1; } }");
     }
 
     [Test]
     public void PathCheck_InfiniteForIfElseReturns()
     {
-        AssertSuccess("func loopForever() -> int { for (mut i: int = 0; true; i = i + 1) { if (i > 5) { return 1; } else { return 2; } } }");
+        AssertSuccess("func loopForever() -> i32 { for (mut i: i32 = 0; true; i = i + 1) { if (i > 5) { return 1; } else { return 2; } } }");
     }
 
     [Test]
     public void PathCheck_InfiniteForTrueConditionReturns()
     {
-        AssertSuccess("func loopForever() -> int { for (mut i: int = 0; true; i = i + 1) { return 1; } }");
+        AssertSuccess("func loopForever() -> i32 { for (mut i: i32 = 0; true; i = i + 1) { return 1; } }");
     }
 
     [Test]
     public void PathCheck_ConstructorVoidAllowed()
     {
-        AssertSuccess("class TestClass { mut x: int; constructor(v: int) { this.x = v; return; } }");
+        AssertSuccess("class TestClass { mut x: i32; constructor(v: i32) { this.x = v; return; } }");
     }
 
     [Test]
     public void PathCheck_SwitchAllReturn()
     {
-        AssertSuccess("func getVal(x: int) -> int { switch (x) { case 1: return 10; case 2: return 20; default: return 0; } }");
+        AssertSuccess("func getVal(x: i32) -> i32 { switch (x) { case 1: return 10; case 2: return 20; default: return 0; } }");
     }
 
     [Test]
     public void PathCheck_SwitchAllReturnWithDeadBreakAfterReturn()
     {
-        AssertSuccess("func getVal(x: int) -> int { switch (x) { case 1: return 10; break; default: return 0; break; } }");
+        AssertSuccess("func getVal(x: i32) -> i32 { switch (x) { case 1: return 10; break; default: return 0; break; } }");
     }
 
     [Test]
     public void PathCheck_InfiniteWhileReturns_CompilesToValidLlvmIr()
     {
-        AssertValidFunction("func loopForever() -> int { while (true) { return 1; } }", "loopForever");
+        AssertValidFunction("func loopForever() -> i32 { while (true) { return 1; } }", "loopForever");
     }
 
     [Test]
     public void PathCheck_InfiniteForReturns_CompilesToValidLlvmIr()
     {
-        AssertValidFunction("func loopForever() -> int { for (mut i: int = 0; true; i++) { return 1; } }", "loopForever");
+        AssertValidFunction("func loopForever() -> i32 { for (mut i: i32 = 0; true; i++) { return 1; } }", "loopForever");
     }
 
     [Test]
@@ -133,29 +133,29 @@ public class FunctionPathCheckerTests : BifyTestBase
     {
         BifyAssert.CompileError("""
         class Calc {
-            public func bad() -> int {
-                val x: int = 1;
+            public func bad() -> i32 {
+                val x: i32 = 1;
             }
-            public func good() -> int {
+            public func good() -> i32 {
                 return 2;
             }
         }
-        func main() -> int { return 0; }
-        """, DiagnosticKind.TYPE, "missing return value of type 'int'");
+        func main() -> i32 { return 0; }
+        """, DiagnosticKind.TYPE, "missing return value of type 'i32'");
     }
 
-    [TestCase("func missing() -> int { val a: int = 5; }", "missing return value of type 'int'", TestName = "PathCheck_MissingReturnNonVoid")]
-    [TestCase("func check(a: int) -> int { if (a > 0) { return a; } }", "missing return value of type 'int'", TestName = "PathCheck_IfWithoutElseFails")]
-    [TestCase("func check(a: int) -> int { if (a > 0) { val x: int = 1; } else { return 2; } }", "missing return value of type 'int'", TestName = "PathCheck_IfElseBranchMissingReturn")]
-    [TestCase("func getValue() -> int { return; }", "expected type 'int', found 'void'", TestName = "PathCheck_EmptyReturnInNonVoid")]
+    [TestCase("func missing() -> i32 { val a: i32 = 5; }", "missing return value of type 'i32'", TestName = "PathCheck_MissingReturnNonVoid")]
+    [TestCase("func check(a: i32) -> i32 { if (a > 0) { return a; } }", "missing return value of type 'i32'", TestName = "PathCheck_IfWithoutElseFails")]
+    [TestCase("func check(a: i32) -> i32 { if (a > 0) { val x: i32 = 1; } else { return 2; } }", "missing return value of type 'i32'", TestName = "PathCheck_IfElseBranchMissingReturn")]
+    [TestCase("func getValue() -> i32 { return; }", "expected type 'i32', found 'void'", TestName = "PathCheck_EmptyReturnInNonVoid")]
     [TestCase("func doWork() { return 42; }", "cannot return value from 'void' function", TestName = "PathCheck_ValueReturnInVoidFails")]
-    [TestCase("func compute() -> int { return 10; return; }", "expected type 'int', found 'void'", TestName = "PathCheck_InvalidDeadReturnAfterValidReturnFails")]
+    [TestCase("func compute() -> i32 { return 10; return; }", "expected type 'i32', found 'void'", TestName = "PathCheck_InvalidDeadReturnAfterValidReturnFails")]
     [TestCase("class BadCtor { constructor() { return 1; } }", "cannot return value from 'void' function", TestName = "PathCheck_ValueReturnInConstructorFails")]
-    [TestCase("func loop() -> int { while (true) { break; } }", "missing return value of type 'int'", TestName = "PathCheck_WhileTrueWithBreakDoesNotGuaranteeReturn")]
-    [TestCase("func loop() -> int { for (mut i: int = 0; true; i = i + 1) { break; } }", "missing return value of type 'int'", TestName = "PathCheck_ForInfiniteWithBreakDoesNotGuaranteeReturn")]
-    [TestCase("func loop() -> int { for (mut i: int = 0; i < 10; i = i + 1) { return 1; } }", "missing return value of type 'int'", TestName = "PathCheck_FiniteForDoesNotGuaranteeReturn")]
-    [TestCase("func getVal(x: int) -> int { switch (x) { case 1: return 10; } }", "missing return value of type 'int'", TestName = "PathCheck_SwitchMissingDefaultFails")]
-    [TestCase("func getVal(x: int, y: int) -> int { switch (x) { case 1: if (y > 0) { break; } return 10; default: return 0; } }", "missing return value of type 'int'", TestName = "PathCheck_SwitchConditionalBreakBeforeReturnFails")]
+    [TestCase("func loop() -> i32 { while (true) { break; } }", "missing return value of type 'i32'", TestName = "PathCheck_WhileTrueWithBreakDoesNotGuaranteeReturn")]
+    [TestCase("func loop() -> i32 { for (mut i: i32 = 0; true; i = i + 1) { break; } }", "missing return value of type 'i32'", TestName = "PathCheck_ForInfiniteWithBreakDoesNotGuaranteeReturn")]
+    [TestCase("func loop() -> i32 { for (mut i: i32 = 0; i < 10; i = i + 1) { return 1; } }", "missing return value of type 'i32'", TestName = "PathCheck_FiniteForDoesNotGuaranteeReturn")]
+    [TestCase("func getVal(x: i32) -> i32 { switch (x) { case 1: return 10; } }", "missing return value of type 'i32'", TestName = "PathCheck_SwitchMissingDefaultFails")]
+    [TestCase("func getVal(x: i32, y: i32) -> i32 { switch (x) { case 1: if (y > 0) { break; } return 10; default: return 0; } }", "missing return value of type 'i32'", TestName = "PathCheck_SwitchConditionalBreakBeforeReturnFails")]
     public void PathCheck_FailureCases(string code, string expectedSubstring)
     {
         AssertTypeError(code, expectedSubstring);

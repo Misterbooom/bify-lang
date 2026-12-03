@@ -12,7 +12,7 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Shape {
-            public abstract func area() -> int;
+            public abstract func area() -> i32;
         }
         func main() {
             val s = new Shape();
@@ -27,7 +27,7 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         class Concrete {
-            public abstract func foo() -> int;
+            public abstract func foo() -> i32;
         }
         func main() {}
         """;
@@ -40,7 +40,7 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Animal {
-            public abstract func speak() -> int;
+            public abstract func speak() -> i32;
         }
         class Dog : Animal {
         }
@@ -68,26 +68,26 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Shape {
-            public mut scale: int;
-            public constructor(scale: int) {
+            public mut scale: i32;
+            public constructor(scale: i32) {
                 this.scale = scale;
             }
-            public abstract func baseArea() -> int;
-            public func scaledArea() -> int {
+            public abstract func baseArea() -> i32;
+            public func scaledArea() -> i32 {
                 return this.baseArea() * scale;
             }
         }
         class Square : Shape {
-            public mut side: int;
-            public constructor(side: int, scale: int) {
+            public mut side: i32;
+            public constructor(side: i32, scale: i32) {
                 this.side = side;
                 this.scale = scale;
             }
-            public override func baseArea() -> int {
+            public override func baseArea() -> i32 {
                 return side * side;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val s: Shape = new Square(3, 4);
             return s.scaledArea();
         }
@@ -102,19 +102,19 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Base {
-            public abstract func value() -> int;
+            public abstract func value() -> i32;
         }
         abstract class Mid : Base {
-            public func doubled() -> int {
+            public func doubled() -> i32 {
                 return this.value() * 2;
             }
         }
         class Leaf : Mid {
-            public override func value() -> int {
+            public override func value() -> i32 {
                 return 21;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val obj: Mid = new Leaf();
             return obj.doubled();
         }
@@ -129,18 +129,18 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Base {
-            public abstract func getCode() -> int;
+            public abstract func getCode() -> i32;
         }
         final class SealedImpl : Base {
-            public mut offset: int;
-            public constructor(offset: int) {
+            public mut offset: i32;
+            public constructor(offset: i32) {
                 this.offset = offset;
             }
-            public override func getCode() -> int {
+            public override func getCode() -> i32 {
                 return 50 + offset;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val s = new SealedImpl(7);
             return s.getCode();
         }
@@ -155,7 +155,7 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         final class Sealed {
-            public mut x: int;
+            public mut x: i32;
         }
         class Sub : Sealed {
         }
@@ -182,14 +182,14 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Base {
-            public abstract func getVal() -> int;
+            public abstract func getVal() -> i32;
         }
         class Mid : Base {
-            public override final func getVal() -> int {
+            public override final func getVal() -> i32 {
                 return 77;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val obj: Base = new Mid();
             return obj.getVal();
         }
@@ -204,15 +204,15 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         abstract class Base {
-            public abstract func getVal() -> int;
+            public abstract func getVal() -> i32;
         }
         class Mid : Base {
-            public override final func getVal() -> int {
+            public override final func getVal() -> i32 {
                 return 1;
             }
         }
         class Leaf : Mid {
-            public override func getVal() -> int {
+            public override func getVal() -> i32 {
                 return 2;
             }
         }
@@ -227,7 +227,7 @@ public class AbstractAndFinalClassTests : BifyTestBase
     {
         string code = """
         class Foo {
-            public final func bar() -> int {
+            public final func bar() -> i32 {
                 return 1;
             }
         }

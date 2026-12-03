@@ -22,7 +22,7 @@ public class FunctionCodeGenTests : BifyTestBase
     [Test]
     public void CodeGen_VoidFunctionWithPrimitiveParams()
     {
-        using var m = Bify.Compile("func compute(a: int, b: float, c: bool) {}");
+        using var m = Bify.Compile("func compute(a: i32, b: float, c: bool) {}");
         m.AssertValid();
 
         var func = m.Function("compute");
@@ -47,7 +47,7 @@ public class FunctionCodeGenTests : BifyTestBase
         string code = @"
 func init() {}
 func update(dt: float) {}
-func render(width: int, height: int) {}
+func render(width: i32, height: i32) {}
 ";
         using var m = Bify.Compile(code);
         m.AssertValid();
@@ -64,7 +64,7 @@ func render(width: int, height: int) {}
     [Test]
     public void CodeGen_FunctionParameterOrderPreserved()
     {
-        using var m = Bify.Compile("func checkOrder(first: int, second: float, third: bool) {}");
+        using var m = Bify.Compile("func checkOrder(first: i32, second: float, third: bool) {}");
         m.AssertValid();
 
         var func = m.Function("checkOrder");
@@ -82,12 +82,12 @@ func render(width: int, height: int) {}
     [Test]
     public void CodeGen_DuplicateParameterNameThrows()
     {
-        AssertCompileError("func badFunc(x: int, x: float) {}", DiagnosticKind.NAME);
+        AssertCompileError("func badFunc(x: i32, x: float) {}", DiagnosticKind.NAME);
     }
 
     [Test]
     public void CodeGen_NonVoidWithoutReturnThrows()
     {
-        AssertCompileError("func badFunc() -> int {}", DiagnosticKind.TYPE);
+        AssertCompileError("func badFunc() -> i32 {}", DiagnosticKind.TYPE);
     }
 }

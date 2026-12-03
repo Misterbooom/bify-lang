@@ -20,7 +20,7 @@ public class RuntimePanic(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType, _ctx.Context.Int32Type];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("panic", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_panic", funcType);
         _panic = (funcType, funcVal);
     }
 
@@ -59,9 +59,9 @@ public class RuntimePanic(CodeGenContext ctx)
     public void EmitDivByZeroCheck(LLVMValueRef divisor, BifyType type, AstNode? node = null)
     {
         LLVMValueRef isZero;
-        if (type.Name == "int")
+        if (type.IsInteger)
         {
-            var zero = LLVMValueRef.CreateConstInt(type.Type, 0, true);
+            var zero = LLVMValueRef.CreateConstInt(type.Type, 0, type.IsSignedInteger);
             isZero = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, divisor, zero, "is_zero");
         }
         else if (type.Name is "float" or "double")

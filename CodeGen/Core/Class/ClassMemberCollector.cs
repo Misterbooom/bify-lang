@@ -49,7 +49,7 @@ public static class ClassMemberCollector
     {
         if (varDecl.IsPoison || varDecl.AssignmentNode.Right is AstPoison)
         {
-            return new ClassField(name, BifyType.CreateInt(ctx), null, AccessLevel.PUBLIC, index,
+            return new ClassField(name, BifyType.CreateI32(ctx), null, AccessLevel.PUBLIC, index,
                 declaringType: classType, isPoison: true);
         }
 
@@ -59,7 +59,7 @@ public static class ClassMemberCollector
         }
         catch (BifyCompilationException)
         {
-            return new ClassField(name, BifyType.CreateInt(ctx), null, AccessLevel.PUBLIC, index,
+            return new ClassField(name, BifyType.CreateI32(ctx), null, AccessLevel.PUBLIC, index,
                 declaringType: classType, isPoison: true);
         }
     }

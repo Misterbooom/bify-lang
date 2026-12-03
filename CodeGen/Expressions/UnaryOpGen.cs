@@ -58,9 +58,9 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
         var isInc = op.Token.Type == TokenType.INCREMENT;
 
         LLVMValueRef next;
-        if (type.Name is "int" or "char")
+        if (type.IsInteger)
         {
-            var step = LLVMValueRef.CreateConstInt(type.Type, 1, true);
+            var step = LLVMValueRef.CreateConstInt(type.Type, 1, type.IsSignedInteger);
             next = isInc ? _ctx.Builder.BuildAdd(curr, step, "inc") : _ctx.Builder.BuildSub(curr, step, "dec");
         }
         else if (type.Name is "float" or "double")
@@ -79,7 +79,7 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
     private TypedValue HandleNeg(TypedValue val, AstUnaryOperator op)
     {
-        if (val.Type.Name is "int" or "char")
+        if (val.Type.IsSignedInteger)
             return new TypedValue(_ctx.Builder.BuildNeg(val.Value, "negtmp"), val.Type);
 
         if (val.Type.Name is "float" or "double")
@@ -90,7 +90,7 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
     private TypedValue HandlePos(TypedValue val, AstUnaryOperator op)
     {
-        if (val.Type.Name is "int" or "char" or "float" or "double")
+        if (val.Type.IsInteger || val.Type.Name is "float" or "double")
             return val;
 
         return Fail<TypedValue>($"Cannot apply '+' to type '{val.Type.Name}'", DiagnosticKind.TYPE, op);
@@ -102,7 +102,7 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
         if (val.Type.Name == "bool")
             return new TypedValue(_ctx.Builder.BuildNot(val.Value, "nottmp"), boolType);
 
-        if (val.Type.Name is "int" or "char")
+        if (val.Type.IsInteger)
         {
             var zero = LLVMValueRef.CreateConstInt(val.Type.Type, 0, false);
             return new TypedValue(_ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, val.Value, zero, "nottmp"), boolType);

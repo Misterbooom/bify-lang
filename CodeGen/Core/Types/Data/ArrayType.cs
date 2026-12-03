@@ -107,7 +107,7 @@ public static class ArrayHelper
         var i32 = ctx.Context.Int32Type;
         var i64 = ctx.Context.Int64Type;
         var voidLlvm = ctx.Context.VoidType;
-        var intType = BifyType.CreateInt(ctx);
+        var intType = BifyType.CreateI32(ctx);
         var voidType = BifyType.CreateVoid(ctx);
 
         RegisterRuntimeMethod(

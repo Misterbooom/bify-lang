@@ -11,10 +11,10 @@ public class NamedArgumentsTests : BifyTestBase
     public void FunctionCall_NamedArgumentsOutOfOrder_ExecutesCorrectly()
     {
         string code = """
-        func sub(a: int, b: int) -> int {
+        func sub(a: i32, b: i32) -> i32 {
             return a - b;
         }
-        func main() -> int {
+        func main() -> i32 {
             return sub(b: 3, a: 10);
         }
         """;
@@ -27,10 +27,10 @@ public class NamedArgumentsTests : BifyTestBase
     public void FunctionCall_MixedPositionalAndNamedArguments_ExecutesCorrectly()
     {
         string code = """
-        func calc(a: int, b: int, c: int) -> int {
+        func calc(a: i32, b: i32, c: i32) -> i32 {
             return a * 100 + b * 10 + c;
         }
-        func main() -> int {
+        func main() -> i32 {
             return calc(1, c: 3, b: 2);
         }
         """;
@@ -44,11 +44,11 @@ public class NamedArgumentsTests : BifyTestBase
     {
         string code = """
         class MathOps {
-            public func compute(x: int, y: int) -> int {
+            public func compute(x: i32, y: i32) -> i32 {
                 return x * 10 + y;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val m: MathOps = new MathOps();
             return m.compute(y: 4, x: 5);
         }
@@ -63,14 +63,14 @@ public class NamedArgumentsTests : BifyTestBase
     {
         string code = """
         class Point {
-            public mut x: int;
-            public mut y: int;
-            public constructor(x: int, y: int) {
+            public mut x: i32;
+            public mut y: i32;
+            public constructor(x: i32, y: i32) {
                 this.x = x;
                 this.y = y;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val p: Point = new Point(y: 7, x: 3);
             return p.x * 10 + p.y;
         }
@@ -85,12 +85,12 @@ public class NamedArgumentsTests : BifyTestBase
     {
         string code = """
         class Box {
-            public mut total: int;
-            public constructor(a: int, b: int, c: int) {
+            public mut total: i32;
+            public constructor(a: i32, b: i32, c: i32) {
                 this.total = a * 100 + b * 10 + c;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val b: Box = new Box(2, c: 4, b: 3);
             return b.total;
         }
@@ -103,32 +103,32 @@ public class NamedArgumentsTests : BifyTestBase
     [Test]
     public void NamedArgument_UnknownName_Fails() =>
         AssertCompileError(
-            "func foo(a: int) {} func test() { foo(z: 1); }",
+            "func foo(a: i32) {} func test() { foo(z: 1); }",
             DiagnosticKind.NAME);
 
     [Test]
     public void NamedArgument_DuplicateName_Fails() =>
         AssertCompileError(
-            "func foo(a: int, b: int) {} func test() { foo(a: 1, a: 2); }",
+            "func foo(a: i32, b: i32) {} func test() { foo(a: 1, a: 2); }",
             DiagnosticKind.TYPE);
 
     [Test]
     public void NamedArgument_ConflictsWithPositional_Fails() =>
         AssertCompileError(
-            "func foo(a: int, b: int) {} func test() { foo(1, a: 2); }",
+            "func foo(a: i32, b: i32) {} func test() { foo(1, a: 2); }",
             DiagnosticKind.TYPE);
 
     [Test]
     public void NamedArgument_PositionalAfterNamed_Fails() =>
         AssertCompileError(
-            "func foo(a: int, b: int) {} func test() { foo(a: 1, 2); }",
+            "func foo(a: i32, b: i32) {} func test() { foo(a: 1, 2); }",
             DiagnosticKind.SYNTAX);
 
     [Test]
     public void Constructor_UnknownNamedArgument_Fails() =>
         AssertCompileError("""
         class Point {
-            public constructor(x: int) {}
+            public constructor(x: i32) {}
         }
         func test() {
             val p: Point = new Point(y: 1);
@@ -139,7 +139,7 @@ public class NamedArgumentsTests : BifyTestBase
     public void Constructor_IncompatibleNamedArgumentType_Fails() =>
         AssertCompileError("""
         class Point {
-            public constructor(x: int) {}
+            public constructor(x: i32) {}
         }
         func test() {
             val p: Point = new Point(x: "bad");

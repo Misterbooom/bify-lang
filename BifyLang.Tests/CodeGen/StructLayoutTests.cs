@@ -14,7 +14,7 @@ public class StructLayoutTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
+            mut x: i32;
             val y: float;
             val z: bool;
         }
@@ -44,8 +44,8 @@ public class StructLayoutTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
+            mut x: i32;
+            mut y: i32;
         }
         struct Rect {
             mut origin: Vec2;
@@ -53,7 +53,7 @@ public class StructLayoutTests : BifyTestBase
         }
         class Entity {
             public mut pos: Vec2;
-            public mut id: int;
+            public mut id: i32;
         }
         func main() {}
         """;
@@ -80,10 +80,10 @@ public class StructLayoutTests : BifyTestBase
     {
         string code = """
         struct Base {
-            mut x: int;
+            mut x: i32;
         }
         struct Derived : Base {
-            mut y: int;
+            mut y: i32;
         }
         func main() {}
         """;
@@ -96,11 +96,11 @@ public class StructLayoutTests : BifyTestBase
     {
         string code = """
         class Box {
-            public mut v: int;
+            public mut v: i32;
         }
         struct Holder {
             mut box: Box;
-            mut count: int;
+            mut count: i32;
         }
         func main() {}
         """;
@@ -122,7 +122,7 @@ public class StructLayoutTests : BifyTestBase
     {
         string code = $$"""
         struct S {
-            mut x: int;
+            mut x: i32;
             {{flag}} func foo() {}
         }
         func main() {}
@@ -137,7 +137,7 @@ public class StructLayoutTests : BifyTestBase
     {
         string code = $$"""
         struct S {
-            {{flag}} mut x: int;
+            {{flag}} mut x: i32;
         }
         func main() {}
         """;
@@ -148,10 +148,10 @@ public class StructLayoutTests : BifyTestBase
     [Test]
     public void StructLayout_NameConflictsRejected()
     {
-        AssertCompileError("struct Dup { mut x: int; } struct Dup { mut y: int; } func main() {}", DiagnosticKind.NAME);
-        AssertCompileError("struct DupField { mut x: int; mut x: float; } func main() {}", DiagnosticKind.NAME);
+        AssertCompileError("struct Dup { mut x: i32; } struct Dup { mut y: i32; } func main() {}", DiagnosticKind.NAME);
+        AssertCompileError("struct DupField { mut x: i32; mut x: float; } func main() {}", DiagnosticKind.NAME);
         AssertCompileError("struct DupMethod { func f() {} func f() {} } func main() {}", DiagnosticKind.NAME);
-        AssertCompileError("struct FieldMethodClash { mut x: int; func x() {} } func main() {}", DiagnosticKind.NAME);
+        AssertCompileError("struct FieldMethodClash { mut x: i32; func x() {} } func main() {}", DiagnosticKind.NAME);
     }
 
     [Test]

@@ -15,16 +15,16 @@ public partial class ArcAndCodeGenTests : BifyTestBase
         class Base {
             public val leaf: Leaf;
             constructor() {}
-            public virtual func getX() -> int {
+            public virtual func getX() -> i32 {
                 return 0;
             }
         }
         class Dummy : Base {
-            public mut a: int = 5;
+            public mut a: i32 = 5;
             public val child: Base;
             weak val wchild: Base;
             constructor() {}
-            public override func getX() -> int {
+            public override func getX() -> i32 {
                 return a;
             }
             public func getBase() -> Base {

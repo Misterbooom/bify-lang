@@ -14,10 +14,10 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main");
 
-        Assert.That(Count(fn, "@gc_alloc("), Is.EqualTo(1));
-        Assert.That(Count(fn, "@gc_retainStrong("), Is.EqualTo(0));
-        Assert.That(Count(fn, "@gc_releaseStrong("), Is.EqualTo(1));
-        AssertInOrder(fn, "@gc_alloc(", "@gc_releaseStrong(", "ret void");
+        Assert.That(Count(fn, "@__bify_gc_alloc("), Is.EqualTo(1));
+        Assert.That(Count(fn, "@__bify_gc_retainStrong("), Is.EqualTo(0));
+        Assert.That(Count(fn, "@__bify_gc_releaseStrong("), Is.EqualTo(1));
+        AssertInOrder(fn, "@__bify_gc_alloc(", "@__bify_gc_releaseStrong(", "ret void");
     }
 
     [Test]
@@ -35,7 +35,7 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main");
 
-        AssertInOrder(fn, "@gc_releaseStrong(", "@printf", "@gc_releaseStrong(", "ret void");
+        AssertInOrder(fn, "@__bify_gc_releaseStrong(", "@printf", "@__bify_gc_releaseStrong(", "ret void");
     }
 
     [Test]
@@ -53,9 +53,9 @@ public partial class ArcAndCodeGenTests
 
         AssertInOrder(
             fn,
-            "@gc_retainStrong(ptr %d2",
+            "@__bify_gc_retainStrong(ptr %d2",
             "%old_val = load ptr, ptr %d",
-            "@gc_releaseStrong(ptr %old_val)",
+            "@__bify_gc_releaseStrong(ptr %old_val)",
             "store ptr %d2"
         );
     }
@@ -72,14 +72,14 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main");
 
-        Assert.That(Count(fn, "@gc_retainWeak("), Is.EqualTo(1));
+        Assert.That(Count(fn, "@__bify_gc_retainWeak("), Is.EqualTo(1));
         AssertInOrder(
             fn,
-            "@gc_retainWeak(",
+            "@__bify_gc_retainWeak(",
             "%cleanup_w = load ptr, ptr %w",
-            "@gc_releaseWeak(ptr %cleanup_w)",
+            "@__bify_gc_releaseWeak(ptr %cleanup_w)",
             "%cleanup_d = load ptr, ptr %d",
-            "@gc_releaseStrong(ptr %cleanup_d)",
+            "@__bify_gc_releaseStrong(ptr %cleanup_d)",
             "ret void"
         );
     }
@@ -98,15 +98,15 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main");
 
-        Assert.That(Count(fn, "@gc_upgradeWeak("), Is.EqualTo(2));
+        Assert.That(Count(fn, "@__bify_gc_upgradeWeak("), Is.EqualTo(2));
         AssertInOrder(
             fn,
-            "= call ptr @gc_upgradeWeak(",
+            "= call ptr @__bify_gc_upgradeWeak(",
             "store i32 4",
-            "@gc_releaseStrong(",
-            "= call ptr @gc_upgradeWeak(",
+            "@__bify_gc_releaseStrong(",
+            "= call ptr @__bify_gc_upgradeWeak(",
             "call ptr @main.Dummy_getBase(",
-            "@gc_releaseStrong("
+            "@__bify_gc_releaseStrong("
         );
     }
 
@@ -117,10 +117,10 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main.Dummy_getBase");
 
-        Assert.That(Count(fn, "@gc_alloc("), Is.EqualTo(1));
-        Assert.That(Count(fn, "@gc_retainStrong("), Is.EqualTo(0));
-        Assert.That(Count(fn, "@gc_releaseStrong("), Is.EqualTo(0));
-        AssertInOrder(fn, "%inst_ptr = call ptr @gc_alloc(", "ret ptr %inst_ptr");
+        Assert.That(Count(fn, "@__bify_gc_alloc("), Is.EqualTo(1));
+        Assert.That(Count(fn, "@__bify_gc_retainStrong("), Is.EqualTo(0));
+        Assert.That(Count(fn, "@__bify_gc_releaseStrong("), Is.EqualTo(0));
+        AssertInOrder(fn, "%inst_ptr = call ptr @__bify_gc_alloc(", "ret ptr %inst_ptr");
     }
 
     [Test]
@@ -130,12 +130,12 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main.Dummy_getLocal");
 
-        Assert.That(Count(fn, "@gc_retainStrong("), Is.EqualTo(1));
-        Assert.That(Count(fn, "@gc_releaseStrong("), Is.EqualTo(1));
+        Assert.That(Count(fn, "@__bify_gc_retainStrong("), Is.EqualTo(1));
+        Assert.That(Count(fn, "@__bify_gc_releaseStrong("), Is.EqualTo(1));
         AssertInOrder(
             fn,
-            "@gc_retainStrong(",
-            "@gc_releaseStrong(",
+            "@__bify_gc_retainStrong(",
+            "@__bify_gc_releaseStrong(",
             "ret ptr "
         );
     }
@@ -145,7 +145,7 @@ public partial class ArcAndCodeGenTests
     {
         string code = CommonClasses + """
         func main() {
-            mut i: int = 0;
+            mut i: i32 = 0;
             while (i < 10) {
                 val b: Base = new Base();
                 if (i == 5) {
@@ -162,10 +162,10 @@ public partial class ArcAndCodeGenTests
         AssertInOrder(
             fn,
             "if.then:",
-            "@gc_releaseStrong(",
+            "@__bify_gc_releaseStrong(",
             "br label %while.end",
             "if.merge:",
-            "@gc_releaseStrong(",
+            "@__bify_gc_releaseStrong(",
             "br label %while.cond"
         );
     }
@@ -187,17 +187,17 @@ public partial class ArcAndCodeGenTests
         var ctor = ExtractFunctionIr(ir, "main.Holder_constructor");
 
         // The new Base() is initialized inside Holder.constructor without extra retainStrong/releaseStrong.
-        Assert.That(Count(fn, "@gc_retainStrong("), Is.EqualTo(0));
-        Assert.That(Count(fn, "@gc_alloc("), Is.EqualTo(1));
-        Assert.That(Count(ctor, "@gc_retainStrong("), Is.EqualTo(0));
-        Assert.That(Count(ctor, "@gc_alloc("), Is.EqualTo(1));
+        Assert.That(Count(fn, "@__bify_gc_retainStrong("), Is.EqualTo(0));
+        Assert.That(Count(fn, "@__bify_gc_alloc("), Is.EqualTo(1));
+        Assert.That(Count(ctor, "@__bify_gc_retainStrong("), Is.EqualTo(0));
+        Assert.That(Count(ctor, "@__bify_gc_alloc("), Is.EqualTo(1));
     }
 
     [Test]
     public void TypeHierarchy_ReferenceAndStructInvariants()
     {
         using var ctx = new BifyLang.CodeGen.Core.Context.CodeGenContext();
-        var intType = BifyLang.CodeGen.Core.Types.Data.BifyType.CreateInt(ctx);
+        var intType = BifyLang.CodeGen.Core.Types.Data.BifyType.CreateI32(ctx);
         var nullType = BifyLang.CodeGen.Core.Types.Data.BifyType.CreateNull(ctx);
         var structLlvm = ctx.Context.CreateNamedStruct("Vec2");
         var structType = new BifyLang.CodeGen.Core.Types.Data.StructType("Vec2", "main.Vec2", structLlvm, "main");

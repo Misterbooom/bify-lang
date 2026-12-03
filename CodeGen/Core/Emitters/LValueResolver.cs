@@ -74,7 +74,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
         }
 
         var arrPointer = _ctx.Builder.BuildLoad2(arrType.Type, targetValue.Pointer, "loaded_arr");
-        var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode), BifyType.CreateInt(_ctx));
+        var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode, BifyType.CreateI32(_ctx)), BifyType.CreateI32(_ctx));
         var index64 = _ctx.Builder.BuildSExt(indexValue.Value, _ctx.Context.Int64Type, "idx64");
         var lengthValue = arrType.LoadLen(_ctx, arrPointer);
         var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, index64, lengthValue);
@@ -217,18 +217,18 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
 
             return Fail<bool>($"cannot find static field '{memberName}' in class '{wpt.Type.Name}'",DiagnosticKind.ATTRIBUTE, memberAccess.Left);
         }
-        if (leftVal.Type is not ClassType classType)
+        if (leftVal.Type is not (ReferenceType refType and ICompositeType refComposite))
             return Fail<bool>($"type '{leftVal.Type.Name}' has no members", DiagnosticKind.TYPE,
                 memberAccess);
-        TryLookupField(memberAccess, classType, memberName, strict: true, out var field);
+        TryLookupField(memberAccess, refComposite, memberName, strict: true, out var field);
         var basePtr = leftVal.Value;
         if (leftVal.IsWeak)
         {
             basePtr = _ctx.HeapControl.BuildUpgradeWeak(basePtr);
-            _ctx.HeapControl.TrackTemp(new TypedValue(basePtr, classType, false));
+            _ctx.HeapControl.TrackTemp(new TypedValue(basePtr, refType, false));
         }
 
-        lvalue = BuildFieldLValue(classType, basePtr, baseIsConst: false, field, memberAccess);
+        lvalue = BuildFieldLValue(refComposite, basePtr, baseIsConst: false, field, memberAccess);
         return true;
     }
 
@@ -260,7 +260,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
         ClassField field, AstMemberAccess memberAccess)
     {
         MemberResolver.CheckAccess(_ctx, compositeType, field.AccessLevel, field.Name);
-        if (compositeType is ClassType && !field.IsStatic)
+        if (compositeType is ReferenceType && !field.IsStatic)
             _ctx.RuntimePanic.EmitNullCheck(basePtr, memberAccess);
         var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, compositeType, basePtr, field);
         bool isConst = compositeType is StructType ? baseIsConst || field.IsConst : field.IsConst;

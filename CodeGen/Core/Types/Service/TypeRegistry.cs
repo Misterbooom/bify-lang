@@ -14,14 +14,20 @@ public class TypeRegistry
     public TypeRegistry(CodeGenContext ctx)
     {
         _ctx = ctx;
-        Register("int", BifyType.CreateInt(ctx));
+        Register("i8", BifyType.CreateI8(ctx));
+        Register("i16", BifyType.CreateI16(ctx));
+        Register("i32", BifyType.CreateI32(ctx));
+        Register("i64", BifyType.CreateI64(ctx));
+        Register("u8", BifyType.CreateU8(ctx));
+        Register("u16", BifyType.CreateU16(ctx));
+        Register("u32", BifyType.CreateU32(ctx));
+        Register("u64", BifyType.CreateU64(ctx));
         Register("float", BifyType.CreateFloat(ctx));
         Register("bool", BifyType.CreateBool(ctx));
         Register("void", BifyType.CreateVoid(ctx));
         Register("string", BifyType.CreateString(ctx));
         Register("null", BifyType.CreateNull(ctx));
         Register("double", BifyType.CreateDouble(ctx));
-        Register("char", BifyType.CreateChar(ctx));
     }
 
     public void Register(string name, BifyType type)

@@ -19,7 +19,7 @@ public class StringCompareGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
         var (strcmpFn, strcmpType) = BuiltinFunctions.GetOrDeclareStrcmp(_ctx);
         var cmpResult = _ctx.Builder.BuildCall2(strcmpType, strcmpFn, new[] { left, right }, "strcmp_res");
-        var zero = LLVMValueRef.CreateConstInt(BifyType.CreateInt(_ctx).Type, 0, false);
+        var zero = LLVMValueRef.CreateConstInt(BifyType.CreateI32(_ctx).Type, 0, false);
 
         var predicate = op == TokenType.NEQ ? LLVMIntPredicate.LLVMIntNE : LLVMIntPredicate.LLVMIntEQ;
         var name = op == TokenType.NEQ ? "strneq" : "streq";

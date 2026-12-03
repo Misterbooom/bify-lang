@@ -25,13 +25,13 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Point {
-            public val x: int = 10;
-            public val y: int = 20;
+            public val x: i32 = 10;
+            public val y: i32 = 20;
         }
         func test() {
             val p: Point = new Point();
-            val a: int = p.x;
-            val b: int = p.y;
+            val a: i32 = p.x;
+            val b: i32 = p.y;
         }
         """;
         AssertValidFunction(code);
@@ -42,9 +42,9 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Point {
-            public mut x: int;
-            public mut y: int;
-            public constructor(a: int, b: int) {
+            public mut x: i32;
+            public mut y: i32;
+            public constructor(a: i32, b: i32) {
                 this.x = a;
                 this.y = b;
             }
@@ -61,13 +61,13 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Calculator {
-            public func add(a: int, b: int) -> int {
+            public func add(a: i32, b: i32) -> i32 {
                 return a + b;
             }
         }
         func test() {
             val c: Calculator = new Calculator();
-            val res: int = c.add(3, 4);
+            val res: i32 = c.add(3, 4);
         }
         """;
         AssertValidFunction(code);
@@ -78,18 +78,18 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Counter {
-            public mut count: int = 0;
+            public mut count: i32 = 0;
             public func increment() {
                 this.count += 1;
             }
-            public func getCount() -> int {
+            public func getCount() -> i32 {
                 return this.count;
             }
         }
         func test() {
             val c: Counter = new Counter();
             c.increment();
-            val res: int = c.getCount();
+            val res: i32 = c.getCount();
         }
         """;
         AssertValidFunction(code);
@@ -100,7 +100,7 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Box {
-            public mut value: int = 0;
+            public mut value: i32 = 0;
         }
         func test() {
             val b: Box = new Box();
@@ -116,7 +116,7 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Box {
-            public val value: int = 10;
+            public val value: i32 = 10;
         }
         func test() {
             val b: Box = new Box();
@@ -131,11 +131,11 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Secret {
-            private val value: int = 100;
+            private val value: i32 = 100;
         }
         func test() {
             val s: Secret = new Secret();
-            val x: int = s.value;
+            val x: i32 = s.value;
         }
         """;
         BifyAssert.CompileError(code, DiagnosticKind.ATTRIBUTE);
@@ -146,13 +146,13 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Secret {
-            private func get() -> int {
+            private func get() -> i32 {
                 return 100;
             }
         }
         func test() {
             val s: Secret = new Secret();
-            val x: int = s.get();
+            val x: i32 = s.get();
         }
         """;
         BifyAssert.CompileError(code, DiagnosticKind.ATTRIBUTE);
@@ -163,16 +163,16 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class MathHelper {
-            public func square(x: int) -> int {
+            public func square(x: i32) -> i32 {
                 return x * x;
             }
-            public func sumOfSquares(a: int, b: int) -> int {
+            public func sumOfSquares(a: i32, b: i32) -> i32 {
                 return this.square(a) + this.square(b);
             }
         }
         func test() {
             val m: MathHelper = new MathHelper();
-            val res: int = m.sumOfSquares(3, 4);
+            val res: i32 = m.sumOfSquares(3, 4);
         }
         """;
         AssertValidFunction(code);
@@ -183,17 +183,17 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Storage {
-            public mut value: int;
-            public constructor(v: int) {
+            public mut value: i32;
+            public constructor(v: i32) {
                 value = v;
             }
-            public func getValue() -> int {
+            public func getValue() -> i32 {
                 return value;
             }
         }
         func test() {
             val s: Storage = new Storage(99);
-            val res: int = s.getValue();
+            val res: i32 = s.getValue();
         }
         """;
         AssertValidFunction(code);
@@ -204,15 +204,15 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Animal {
-            public val legs: int = 4;
+            public val legs: i32 = 4;
         }
         class Dog : Animal {
-            public val barkCount: int = 0;
+            public val barkCount: i32 = 0;
         }
         func test() {
             val d: Dog = new Dog();
-            val l: int = d.legs;
-            val b: int = d.barkCount;
+            val l: i32 = d.legs;
+            val b: i32 = d.barkCount;
         }
         """;
         AssertValidFunction(code);
@@ -223,7 +223,7 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Animal {
-            public func getLegs() -> int {
+            public func getLegs() -> i32 {
                 return 4;
             }
         }
@@ -231,7 +231,7 @@ public class ClassCodeGenTests : BifyTestBase
         }
         func test() {
             val d: Dog = new Dog();
-            val l: int = d.getLegs();
+            val l: i32 = d.getLegs();
         }
         """;
         AssertValidFunction(code);
@@ -242,18 +242,18 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Base {
-            public virtual func value() -> int {
+            public virtual func value() -> i32 {
                 return 1;
             }
         }
         class Derived : Base {
-            public override func value() -> int {
+            public override func value() -> i32 {
                 return 2;
             }
         }
         func test() {
             val d: Derived = new Derived();
-            val v: int = d.value();
+            val v: i32 = d.value();
         }
         """;
         AssertValidFunction(code);
@@ -264,18 +264,18 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Base {
-            public virtual func value() -> int {
+            public virtual func value() -> i32 {
                 return 1;
             }
         }
         class Derived : Base {
-            public override func value() -> int {
+            public override func value() -> i32 {
                 return 2;
             }
         }
         func test() {
             val b: Base = new Derived();
-            val v: int = b.value();
+            val v: i32 = b.value();
         }
         """;
         AssertValidFunction(code);
@@ -286,25 +286,25 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class A {
-            public virtual func f() -> int {
+            public virtual func f() -> i32 {
                 return 10;
             }
         }
         class B : A {
-            public func g() -> int {
+            public func g() -> i32 {
                 return 20;
             }
         }
         class C : B {
-            public override func f() -> int {
+            public override func f() -> i32 {
                 return 30;
             }
         }
         func test() {
             val a: A = new C();
-            val x: int = a.f();
+            val x: i32 = a.f();
             val b: B = new C();
-            val y: int = b.g();
+            val y: i32 = b.g();
         }
         """;
         AssertValidFunction(code);
@@ -315,19 +315,19 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Parent {
-            protected val secret: int = 42;
-            protected func getSecret() -> int {
+            protected val secret: i32 = 42;
+            protected func getSecret() -> i32 {
                 return this.secret;
             }
         }
         class Child : Parent {
-            public func testSecret() -> int {
+            public func testSecret() -> i32 {
                 return this.getSecret();
             }
         }
         func test() {
             val c: Child = new Child();
-            val s: int = c.testSecret();
+            val s: i32 = c.testSecret();
         }
         """;
         AssertValidFunction(code);
@@ -338,13 +338,13 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Parent {
-            protected val secret: int = 42;
+            protected val secret: i32 = 42;
         }
         class Child : Parent {
         }
         func test() {
             val c: Child = new Child();
-            val x: int = c.secret;
+            val x: i32 = c.secret;
         }
         """;
         BifyAssert.CompileError(code, DiagnosticKind.ATTRIBUTE);
@@ -367,19 +367,19 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Base {
-            public func f() -> int {
+            public func f() -> i32 {
                 return 1;
             }
         }
         class Derived : Base {
-            public func g() -> int {
+            public func g() -> i32 {
                 return 2;
             }
         }
         func test() {
             val d: Derived = new Derived();
-            val a: int = d.f();
-            val b: int = d.g();
+            val a: i32 = d.f();
+            val b: i32 = d.g();
         }
         """;
         AssertValidFunction(code);
@@ -390,7 +390,7 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Node {
-            public val value: int = 42;
+            public val value: i32 = 42;
         }
         func test() {
             val a: Node = new Node();
@@ -407,12 +407,12 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Node {
-            public val value: int = 1;
+            public val value: i32 = 1;
         }
         func test() {
             if (true) {
                 val local: Node = new Node();
-                val v: int = local.value;
+                val v: i32 = local.value;
             }
         }
         """;
@@ -424,7 +424,7 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Node {
-            public val value: int = 10;
+            public val value: i32 = 10;
         }
         func createNode() -> Node {
             val n: Node = new Node();
@@ -432,7 +432,7 @@ public class ClassCodeGenTests : BifyTestBase
         }
         func test() {
             val res: Node = createNode();
-            val v: int = res.value;
+            val v: i32 = res.value;
         }
         """;
         AssertValidFunction(code);
@@ -443,13 +443,13 @@ public class ClassCodeGenTests : BifyTestBase
     {
         string code = """
         class Node {
-            public val value: int = 5;
+            public val value: i32 = 5;
         }
         func test() {
             val strongRef: Node = new Node();
             weak val weakRef: Node = strongRef;
             val recovered: Node = weakRef;
-            val v: int = recovered.value;
+            val v: i32 = recovered.value;
         }
         """;
         AssertValidFunction(code);

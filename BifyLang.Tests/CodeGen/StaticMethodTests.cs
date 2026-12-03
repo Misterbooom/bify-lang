@@ -18,7 +18,7 @@ public class StaticMethodTests : BifyTestBase
                 printf("pong");
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             Logger.ping();
             return 0;
         }
@@ -32,11 +32,11 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class MathOps {
-            public static func add(a: int, b: int) -> int {
+            public static func add(a: i32, b: i32) -> i32 {
                 return a + b;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return MathOps.add(10, 32);
         }
         """;
@@ -50,22 +50,22 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Box {
-            public mut value: int;
-            public constructor(v: int) {
+            public mut value: i32;
+            public constructor(v: i32) {
                 this.value = v;
             }
             public destructor() {
                 printf("dtor:%d;", value);
             }
-            public static func read(b: Box) -> int {
+            public static func read(b: Box) -> i32 {
                 return b.value;
             }
         }
-        func run() -> int {
+        func run() -> i32 {
             val b = new Box(19);
             return Box.read(b);
         }
-        func main() -> int {
+        func main() -> i32 {
             val res = run();
             printf("res:%d;", res);
             return 0;
@@ -80,22 +80,22 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Item {
-            public mut id: int;
-            public constructor(id: int) {
+            public mut id: i32;
+            public constructor(id: i32) {
                 this.id = id;
             }
             public destructor() {
                 printf("dtor:%d;", id);
             }
-            public static func create(id: int) -> Item {
+            public static func create(id: i32) -> Item {
                 return new Item(id);
             }
         }
-        func useFactory() -> int {
+        func useFactory() -> i32 {
             val item = Item.create(7);
             return item.id;
         }
-        func main() -> int {
+        func main() -> i32 {
             val id = useFactory();
             printf("id:%d;", id);
             return 0;
@@ -110,14 +110,14 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Calc {
-            public static func square(x: int) -> int {
+            public static func square(x: i32) -> i32 {
                 return x * x;
             }
-            public static func sumOfSquares(a: int, b: int) -> int {
+            public static func sumOfSquares(a: i32, b: i32) -> i32 {
                 return Calc.square(a) + Calc.square(b);
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Calc.sumOfSquares(3, 4);
         }
         """;
@@ -131,11 +131,11 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Config {
-            public static func combine(a: int, b: int = 5) -> int {
+            public static func combine(a: i32, b: i32 = 5) -> i32 {
                 return a * 10 + b;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val first = Config.combine(2);
             val second = Config.combine(b: 3, a: 1);
             return first + second;
@@ -151,12 +151,12 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         abstract class Base {
-            public abstract func instanceOp() -> int;
-            public static func helper(x: int) -> int {
+            public abstract func instanceOp() -> i32;
+            public static func helper(x: i32) -> i32 {
                 return x + 15;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Base.helper(27);
         }
         """;
@@ -170,11 +170,11 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         static class Utils {
-            public static func triple(x: int) -> int {
+            public static func triple(x: i32) -> i32 {
                 return x * 3;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Utils.triple(14);
         }
         """;
@@ -188,14 +188,14 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Widget {
-            public virtual func instanceMethod(x: int) -> int {
+            public virtual func instanceMethod(x: i32) -> i32 {
                 return x;
             }
-            public static func staticMethod(a: int, b: int) -> int {
+            public static func staticMethod(a: i32, b: i32) -> i32 {
                 return a + b;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Widget.staticMethod(1, 2);
         }
         """;
@@ -215,14 +215,14 @@ public class StaticMethodTests : BifyTestBase
     {
         string validCode = """
         class Secret {
-            private static func hidden() -> int {
+            private static func hidden() -> i32 {
                 return 33;
             }
-            public static func reveal() -> int {
+            public static func reveal() -> i32 {
                 return Secret.hidden();
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Secret.reveal();
         }
         """;
@@ -232,11 +232,11 @@ public class StaticMethodTests : BifyTestBase
 
         string invalidCode = """
         class Secret {
-            private static func hidden() -> int {
+            private static func hidden() -> i32 {
                 return 33;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Secret.hidden();
         }
         """;
@@ -249,16 +249,16 @@ public class StaticMethodTests : BifyTestBase
     {
         string validCode = """
         class Base {
-            protected static func code() -> int {
+            protected static func code() -> i32 {
                 return 21;
             }
         }
         class Derived : Base {
-            public static func doubled() -> int {
+            public static func doubled() -> i32 {
                 return Base.code() * 2;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Derived.doubled();
         }
         """;
@@ -268,11 +268,11 @@ public class StaticMethodTests : BifyTestBase
 
         string invalidCode = """
         class Base {
-            protected static func code() -> int {
+            protected static func code() -> i32 {
                 return 21;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Base.code();
         }
         """;
@@ -290,7 +290,7 @@ public class StaticMethodTests : BifyTestBase
             string moduleFile = Path.Combine(tempDir, "mathmod.bify");
             File.WriteAllText(moduleFile, """
             public class MathUtils {
-                public static func square(x: int) -> int {
+                public static func square(x: i32) -> i32 {
                     return x * x;
                 }
             }
@@ -299,7 +299,7 @@ public class StaticMethodTests : BifyTestBase
             string mainFile = Path.Combine(tempDir, "main.bify");
             File.WriteAllText(mainFile, """
             import "./mathmod.bify";
-            func main() -> int {
+            func main() -> i32 {
                 return mathmod.MathUtils.square(6);
             }
             """);
@@ -332,11 +332,11 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Foo {
-            public static func bar() -> int {
+            public static func bar() -> i32 {
                 return 1;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             val f = new Foo();
             return f.bar();
         }
@@ -350,11 +350,11 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Foo {
-            public func bar() -> int {
+            public func bar() -> i32 {
                 return 1;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Foo.bar();
         }
         """;
@@ -367,8 +367,8 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Foo {
-            public mut x: int = 5;
-            public static func bar() -> int {
+            public mut x: i32 = 5;
+            public static func bar() -> i32 {
                 return this.x;
             }
         }
@@ -383,8 +383,8 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         class Foo {
-            public mut x: int = 5;
-            public static func bar() -> int {
+            public mut x: i32 = 5;
+            public static func bar() -> i32 {
                 return x;
             }
         }
@@ -399,7 +399,7 @@ public class StaticMethodTests : BifyTestBase
     {
         string code = """
         static class BadStatic {
-            public func instanceMethod() -> int {
+            public func instanceMethod() -> i32 {
                 return 1;
             }
         }

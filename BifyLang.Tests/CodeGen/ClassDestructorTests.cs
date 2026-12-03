@@ -13,7 +13,7 @@ public class ClassDestructorTests : BifyTestBase
     {
         string code = """
         class Item {
-            public val id: int;
+            public val id: i32;
         }
         func main() {}
         """;
@@ -107,9 +107,9 @@ public class ClassDestructorTests : BifyTestBase
 
     [Test]
     public void ClassDestructor_WithParameters_Throws() =>
-        AssertCompileError("class A { destructor(x: int) {} } func main() {}", DiagnosticKind.SYNTAX);
+        AssertCompileError("class A { destructor(x: i32) {} } func main() {}", DiagnosticKind.SYNTAX);
 
     [Test]
     public void ClassDestructor_FieldNamedDestructor_Throws() =>
-        AssertCompileError("class A { public val destructor: int; } func main() {}", DiagnosticKind.SYNTAX);
+        AssertCompileError("class A { public val destructor: i32; } func main() {}", DiagnosticKind.SYNTAX);
 }

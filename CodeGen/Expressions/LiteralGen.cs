@@ -9,13 +9,15 @@ namespace BifyLang.CodeGen.Expressions;
 
 public class LiteralGen
 {
-    public static TypedValue EmitInteger(CodeGenContext ctx, AstInteger node)
+    public static TypedValue EmitInteger(CodeGenContext ctx, AstInteger node, BifyType? expectedType = null)
     {
-        BifyType type = BifyType.CreateInt(ctx);
-        ulong rawValue = unchecked((ulong)Convert.ToInt64(node.Value));
+        BifyType type = expectedType is { IsInteger: true } ? expectedType : BifyType.CreateI32(ctx);
+        ulong rawValue = type.IsUnsignedInteger && node.Token.Value != null && ulong.TryParse(node.Token.Value, out var parsed)
+            ? parsed
+            : unchecked((ulong)Convert.ToInt64(node.Value));
 
         return new TypedValue(
-            LLVMValueRef.CreateConstInt(type.Type, rawValue, true),
+            LLVMValueRef.CreateConstInt(type.Type, rawValue, type.IsSignedInteger),
             type
         );
     }

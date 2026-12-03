@@ -115,7 +115,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [_ctx.Context.Int64Type, VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(VoidPtrType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("gc_alloc", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_gc_alloc", funcType);
         _gcAlloc = (funcType, funcVal);
     }
 
@@ -124,7 +124,7 @@ public class HeapControl(CodeGenContext ctx)
 
         LLVMTypeRef[] paramTypes = [_ctx.Context.Int64Type];
         var funcType = LLVMTypeRef.CreateFunction(VoidPtrType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("raw_alloc", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_raw_alloc", funcType);
         _rawAlloc = (funcType, funcVal);
     }
 
@@ -132,7 +132,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("raw_free", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_raw_free", funcType);
         _rawFree = (funcType, funcVal);
     }
 
@@ -141,7 +141,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("gc_retainStrong", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_gc_retainStrong", funcType);
         _gcRetainStrong = (funcType, funcVal);
     }
 
@@ -149,7 +149,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("gc_retainWeak", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_gc_retainWeak", funcType);
         _gcRetainWeak = (funcType, funcVal);
     }
 
@@ -157,7 +157,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("gc_releaseStrong", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_gc_releaseStrong", funcType);
         _gcReleaseStrong = (funcType, funcVal);
     }
 
@@ -165,7 +165,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("gc_releaseWeak", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_gc_releaseWeak", funcType);
         _gcReleaseWeak = (funcType, funcVal);
     }
 
@@ -173,7 +173,7 @@ public class HeapControl(CodeGenContext ctx)
     {
         LLVMTypeRef[] paramTypes = [VoidPtrType];
         var funcType = LLVMTypeRef.CreateFunction(VoidPtrType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("gc_upgradeWeak", funcType);
+        var funcVal = _ctx.Module.AddFunction("__bify_gc_upgradeWeak", funcType);
         _gcUpgradeWeak = (funcType, funcVal);
     }
 

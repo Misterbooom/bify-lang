@@ -17,12 +17,12 @@ Source (.bify) ──▶ Lexer ──▶ Parser / AST ──▶ LLVM 23 IR CodeG
 
 ## Features
 
-- **Static typing** – Variables, expressions, and function calls are type-checked during compilation.
-- **LLVM backend** – Generates LLVM IR and compiles programs into native binaries.
-- **Object-oriented programming** – Supports classes, access modifiers, constructors, destructors, single inheritance, and virtual method dispatch through `virtual` and `override`.
-- **Automatic Reference Counting (ARC)** – Manages object lifetimes using strong and weak references. Reference counting is handled by a small C runtime.
-- **Control flow** – Supports `if`/`else`, `for`, `while`, and `switch` statements.
-- **Modules** – Allows code to be split across multiple files and imported where needed.
+- **Static typing** – Explicit fixed-width integers (`i8`–`i64`, `u8`–`u64`), `float`, `double`, `bool`, `string`, `void`, and `null` with implicit/explicit casts.
+- **LLVM backend** – Generates LLVM 23 IR and compiles programs into native Linux x64 binaries.
+- **Object-oriented programming & structs** – Classes with single inheritance, `abstract`/`final`/`static` modifiers, `virtual`/`override` VTable dispatch, constructors/destructors, access control (`public`/`private`/`protected`), and stack-allocated value-type `struct`s.
+- **Automatic Reference Counting (ARC) & Runtime Panics** – Strong and `weak` references managed by a small C runtime, plus runtime panic checks for null dereference, zero-division, and array bounds.
+- **Arrays & Control flow** – Dynamic ARC-managed arrays (`T[]`) and `if`/`else`, `for`, `while`, `switch` statements.
+- **Modules** – Multi-file `import`s with module-scoped name mangling and cross-module visibility checks.
 
 ## Requirements
 
@@ -71,7 +71,7 @@ A simple program that prints a message:
 `hello.bify`:
 
 ```c
-func main() -> int {
+func main() -> i32 {
     printf("Hello, World!");
     return 0;
 }
@@ -83,18 +83,18 @@ BifyLang supports inheritance and virtual method overriding. The following examp
 
 ```c
 class Animal {
-    public virtual func speak() -> int {
+    public virtual func speak() -> i32 {
         return 1;
     }
 }
 
 class Dog : Animal {
-    public override func speak() -> int {
+    public override func speak() -> i32 {
         return 2;
     }
 }
 
-func main() -> int {
+func main() -> i32 {
     val a: Animal = new Dog();
     weak val w: Animal = a;
 
@@ -212,11 +212,13 @@ dotnet test
 
 - [x] Core lexer, parser, and AST with error recovery diagnostics
 - [x] LLVM 23 IR codegen and native executable compilation
-- [x] Classes, inheritance, VTables (`virtual`/`override`), constructors, and destructors
+- [x] Classes, inheritance, VTables (`virtual`/`override`), `abstract`/`final`/`static`, constructors, and destructors
+- [x] Value-type `struct`s, named arguments, and default parameter values
 - [x] ARC memory management with strong and `weak` references
+- [x] Dynamic arrays (`T[]`) and runtime panic checks (null dereference, zero-division, bounds)
 - [x] Multi-file modules and basic C interop (`printf`)
-- [ ] Arrays, rich string support, and standard library primitives
-- [ ] Union types
+- [ ] Rich string support and standard library primitives (`std`)
+- [ ] Union types and `extern` C FFI
 
 ## License
 

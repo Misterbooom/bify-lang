@@ -12,11 +12,11 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec3 {
-            mut x: int;
-            val y: int = 20;
-            val z: int = 3;
+            mut x: i32;
+            val y: i32 = 20;
+            val z: i32 = 3;
         }
-        func main() -> int {
+        func main() -> i32 {
             val v1 = new Vec3(z: 5, x: 10);
             val v2 = new Vec3(x: 1, y: 2);
             return v1.x + v1.y + v1.z + v2.x + v2.y + v2.z;
@@ -32,10 +32,10 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
+            mut x: i32;
+            mut y: i32;
         }
-        func main() -> int {
+        func main() -> i32 {
             val v = new Vec2(1, 2);
             return v.x;
         }
@@ -49,10 +49,10 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
+            mut x: i32;
+            mut y: i32;
         }
-        func main() -> int {
+        func main() -> i32 {
             mut a = new Vec2(x: 10, y: 20);
             mut b = a;
             b.x = 99;
@@ -72,10 +72,10 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Pair {
-            mut a: int;
-            mut b: int;
+            mut a: i32;
+            mut b: i32;
         }
-        func main() -> int {
+        func main() -> i32 {
             mut p: Pair;
             p.a = 15;
             return p.a + p.b;
@@ -91,14 +91,14 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
+            mut x: i32;
+            mut y: i32;
         }
-        func addAndReturn(mut v: Vec2, dx: int) -> Vec2 {
+        func addAndReturn(mut v: Vec2, dx: i32) -> Vec2 {
             v.x = v.x + dx;
             return v;
         }
-        func main() -> int {
+        func main() -> i32 {
             val orig = new Vec2(x: 5, y: 7);
             val moved = addAndReturn(orig, 10);
             return orig.x * 10 + moved.x;
@@ -114,9 +114,9 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
-            public func sum() -> int {
+            mut x: i32;
+            mut y: i32;
+            public func sum() -> i32 {
                 return x + y;
             }
         }
@@ -128,7 +128,7 @@ public class StructCodeGenTests : BifyTestBase
         func forward(v: Vec2) -> Vec2 {
             return bump(v);
         }
-        func main() -> int {
+        func main() -> i32 {
             val v = new Vec2(x: 1, y: 2);
             val a = forward(bump(v)).x;
             val b = bump(v).sum();
@@ -148,18 +148,18 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Counter {
-            mut value: int;
-            public func add(n: int) {
+            mut value: i32;
+            public func add(n: i32) {
                 value = value + n;
             }
-            public func addViaThis(n: int) {
+            public func addViaThis(n: i32) {
                 this.value = this.value + n;
             }
             public func clone() -> Counter {
                 return this;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             mut c = new Counter(value: 10);
             c.add(5);
             c.addViaThis(3);
@@ -178,18 +178,18 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
-            public func translate(dx: int, dy: int) {
+            mut x: i32;
+            mut y: i32;
+            public func translate(dx: i32, dy: i32) {
                 x = x + dx;
                 y = y + dy;
             }
         }
         struct Rect {
             mut origin: Vec2;
-            mut width: int;
+            mut width: i32;
         }
-        func main() -> int {
+        func main() -> i32 {
             val o = new Vec2(x: 2, y: 3);
             mut r = new Rect(origin: o, width: 10);
             r.origin.x = 5;
@@ -207,16 +207,16 @@ public class StructCodeGenTests : BifyTestBase
     {
         string code = """
         struct Vec2 {
-            mut x: int;
-            mut y: int;
-            public func sum() -> int {
+            mut x: i32;
+            mut y: i32;
+            public func sum() -> i32 {
                 return x + y;
             }
         }
         class Entity {
             public mut pos: Vec2 = new Vec2(x: 3, y: 4);
         }
-        func main() -> int {
+        func main() -> i32 {
             val e = new Entity();
             e.pos.x = 10;
             return e.pos.sum();
@@ -232,7 +232,7 @@ public class StructCodeGenTests : BifyTestBase
     {
         // Assigning to val field on mut struct
         AssertCompileError("""
-        struct S { val x: int; }
+        struct S { val x: i32; }
         func test() {
             mut s = new S(x: 1);
             s.x = 2;
@@ -241,7 +241,7 @@ public class StructCodeGenTests : BifyTestBase
 
         // Assigning to mut field on val struct
         AssertCompileError("""
-        struct S { mut x: int; }
+        struct S { mut x: i32; }
         func test() {
             val s = new S(x: 1);
             s.x = 2;
@@ -250,7 +250,7 @@ public class StructCodeGenTests : BifyTestBase
 
         // Assigning to nested mut field on val outer struct
         AssertCompileError("""
-        struct Inner { mut x: int; }
+        struct Inner { mut x: i32; }
         struct Outer { mut inner: Inner; }
         func test() {
             val o = new Outer(inner: new Inner(x: 1));
@@ -260,7 +260,7 @@ public class StructCodeGenTests : BifyTestBase
 
         // Assigning to rvalue struct field
         AssertCompileError("""
-        struct S { mut x: int; }
+        struct S { mut x: i32; }
         func make() -> S { return new S(x: 1); }
         func test() {
             make().x = 2;
@@ -269,16 +269,16 @@ public class StructCodeGenTests : BifyTestBase
 
         // Private field access on rvalue struct
         AssertCompileError("""
-        struct S { private mut secret: int; }
+        struct S { private mut secret: i32; }
         func make() -> S { return new S(secret: 1); }
-        func test() -> int {
+        func test() -> i32 {
             return make().secret;
         }
         """, DiagnosticKind.ATTRIBUTE);
 
         // Weak flag on struct variable
         AssertCompileError("""
-        struct S { mut x: int; }
+        struct S { mut x: i32; }
         func test() {
             val s = new S(x: 1);
             weak mut w: S = s;

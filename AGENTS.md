@@ -65,7 +65,7 @@ Target **LLVM 20+ / 23+ with Opaque Pointers (`ptr`)**:
 - **Red Test Rule:** When writing tests, if a test fails due to a compiler bug outside your task scope, **keep the failing test as-is and report it**—never delete or weaken assertions to force green tests. Fixing syntax/API mistakes in your own test code is fine.
 
 ## 7. KNOWN GAPS & TRAPS (UPDATE WHEN FIXED)
-- **Unlowered Constructs:** `unsafe { ... }` (`AstUnsafe`) and array/pointer indexing (`T[]`, `T*`, `AstIndexOperator`) exist in Lexer/AST/`TypeRegistry` but are **not lowered** in `CodeGen`.
+- **Unlowered Constructs:** `unsafe { ... }` (`AstUnsafe`) and raw pointers (`T*`) exist in Lexer/AST/`TypeRegistry` but are **not lowered** in `CodeGen`.
 - **Parameter Allocas:** `FunctionBodyEmitter.BindParameters` emits parameter allocas directly at entry via `BuildAlloca` (and skips `BuildRetainStrong` on param `0` only when `isMethod && i == 0 && !isStatic`). All other locals must use `_ctx.BuildEntryAlloca` with `_ctx.FunctionEntry` set.
 - **Test Harness Entry Wrapper:** `Bify.Compile(code)` runs `ctx.GenerateModule` without emitting the `main` wrapper; `NativeRunner.Run` explicitly calls `BifyCompiler.EmitEntryPoint` so `__init_statics()` and `__cleanup_statics()` execute in E2E tests.
 - **Mixed `ClassType.Fields` Dictionary:** `ClassType.Fields` stores **both** instance fields (`Index >= 3`) and static fields (`IsStatic == true`, `Index == -1`, `GlobalValue != default`). Any pass iterating `Fields` for instance layout, constructor init, or destructor cleanup must filter `!field.IsStatic`.

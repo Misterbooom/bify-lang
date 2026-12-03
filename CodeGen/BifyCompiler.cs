@@ -142,7 +142,7 @@ public class BifyCompiler
         LLVMModuleRef module,
         LLVMValueRef userMain)
     {
-        LLVMTypeRef intType = BifyType.CreateInt(ctx).Type;
+        LLVMTypeRef intType = BifyType.CreateI32(ctx).Type;
         LLVMTypeRef userFnType = LLVM.GlobalGetValueType(userMain);
 
         LLVMTypeRef mainWrapperType = LLVMTypeRef.CreateFunction(intType, [], IsVarArg: false);

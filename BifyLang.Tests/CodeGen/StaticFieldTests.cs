@@ -15,13 +15,13 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class Counter {
-            public static mut count: int = 10;
-            public static val step: int = 5;
+            public static mut count: i32 = 10;
+            public static val step: i32 = 5;
             public static func increment() {
                 Counter.count = Counter.count + Counter.step;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             Counter.increment();
             Counter.increment();
             Counter.count = Counter.count + 2;
@@ -38,9 +38,9 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class State {
-            public static mut value: int;
+            public static mut value: i32;
         }
-        func main() -> int {
+        func main() -> i32 {
             val initial = State.value;
             State.value = 17;
             return initial + State.value;
@@ -56,8 +56,8 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class Resource {
-            public mut id: int;
-            public constructor(id: int) {
+            public mut id: i32;
+            public constructor(id: i32) {
                 this.id = id;
                 printf("ctor:%d;", id);
             }
@@ -68,7 +68,7 @@ public class StaticFieldTests : BifyTestBase
         class Holder {
             public static val shared: Resource = new Resource(42);
         }
-        func main() -> int {
+        func main() -> i32 {
             printf("main:%d;", Holder.shared.id);
             return 0;
         }
@@ -82,8 +82,8 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class Node {
-            public mut id: int;
-            public constructor(id: int) {
+            public mut id: i32;
+            public constructor(id: i32) {
                 this.id = id;
             }
             public destructor() {
@@ -93,7 +93,7 @@ public class StaticFieldTests : BifyTestBase
         class Registry {
             public static mut current: Node = new Node(1);
         }
-        func main() -> int {
+        func main() -> i32 {
             printf("first:%d;", Registry.current.id);
             Registry.current = new Node(2);
             printf("second:%d;", Registry.current.id);
@@ -109,10 +109,10 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         static class Config {
-            public static val basePort: int = 80;
-            public static mut offset: int = 8;
+            public static val basePort: i32 = 80;
+            public static mut offset: i32 = 8;
         }
-        func main() -> int {
+        func main() -> i32 {
             Config.offset = Config.offset + 2;
             return Config.basePort + Config.offset;
         }
@@ -127,10 +127,10 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         abstract class Base {
-            public static mut sharedValue: int = 30;
-            public abstract func op() -> int;
+            public static mut sharedValue: i32 = 30;
+            public abstract func op() -> i32;
         }
-        func main() -> int {
+        func main() -> i32 {
             Base.sharedValue = Base.sharedValue + 12;
             return Base.sharedValue;
         }
@@ -145,10 +145,10 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class Metrics {
-            public static mut total: int = 99;
-            public mut instanceVal: int = 1;
+            public static mut total: i32 = 99;
+            public mut instanceVal: i32 = 1;
         }
-        func main() -> int {
+        func main() -> i32 {
             return Metrics.total;
         }
         """;
@@ -167,12 +167,12 @@ public class StaticFieldTests : BifyTestBase
     {
         string validCode = """
         class Vault {
-            private static mut pin: int = 55;
-            public static func readPin() -> int {
+            private static mut pin: i32 = 55;
+            public static func readPin() -> i32 {
                 return Vault.pin;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Vault.readPin();
         }
         """;
@@ -182,9 +182,9 @@ public class StaticFieldTests : BifyTestBase
 
         string invalidCode = """
         class Vault {
-            private static mut pin: int = 55;
+            private static mut pin: i32 = 55;
         }
-        func main() -> int {
+        func main() -> i32 {
             return Vault.pin;
         }
         """;
@@ -197,14 +197,14 @@ public class StaticFieldTests : BifyTestBase
     {
         string validCode = """
         class Base {
-            protected static mut secret: int = 21;
+            protected static mut secret: i32 = 21;
         }
         class Derived : Base {
-            public static func doubled() -> int {
+            public static func doubled() -> i32 {
                 return Base.secret * 2;
             }
         }
-        func main() -> int {
+        func main() -> i32 {
             return Derived.doubled();
         }
         """;
@@ -214,9 +214,9 @@ public class StaticFieldTests : BifyTestBase
 
         string invalidCode = """
         class Base {
-            protected static mut secret: int = 21;
+            protected static mut secret: i32 = 21;
         }
-        func main() -> int {
+        func main() -> i32 {
             return Base.secret;
         }
         """;
@@ -234,14 +234,14 @@ public class StaticFieldTests : BifyTestBase
             string moduleFile = Path.Combine(tempDir, "cfg.bify");
             File.WriteAllText(moduleFile, """
             public class Settings {
-                public static mut factor: int = 6;
+                public static mut factor: i32 = 6;
             }
             """);
 
             string mainFile = Path.Combine(tempDir, "main.bify");
             File.WriteAllText(mainFile, """
             import "./cfg.bify";
-            func main() -> int {
+            func main() -> i32 {
                 cfg.Settings.factor = cfg.Settings.factor + 1;
                 return cfg.Settings.factor * 6;
             }
@@ -275,7 +275,7 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class Constants {
-            public static val max: int = 10;
+            public static val max: i32 = 10;
         }
         func main() {
             Constants.max = 20;
@@ -290,7 +290,7 @@ public class StaticFieldTests : BifyTestBase
     {
         string code = """
         class Foo {
-            public mut x: int = 5;
+            public mut x: i32 = 5;
         }
         func main() {
             Foo.x = 10;

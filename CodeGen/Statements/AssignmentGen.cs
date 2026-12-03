@@ -53,7 +53,7 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return;
         }
 
-        TypedValue scalar = allowCharFromInt && type.Name == "char" && value.Type.Name == "int"
+        TypedValue scalar = allowCharFromInt && type.IsInteger && value.Type.IsInteger
             ? TypeCaster.ExplicitCast(_ctx, value, type)
             : TypeCaster.ImplicitCast(_ctx, value, type);
         _ctx.Builder.BuildStore(scalar.Value, pointer);

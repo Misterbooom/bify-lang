@@ -96,7 +96,7 @@ public class MemberAccessGen(CodeGenContext ctx) : CodeGenBase(ctx)
     private LLVMValueRef ResolveCheckedFieldPtr(TypedValue target, ICompositeType compositeType, ClassField field, AstMemberAccess memberAccess)
     {
         MemberResolver.CheckAccess(_ctx, field.DeclaringType ?? compositeType, field.AccessLevel, field.Name);
-        if (compositeType is ClassType && !field.IsStatic)
+        if (compositeType is ReferenceType && !field.IsStatic)
             _ctx.RuntimePanic.EmitNullCheck(target.Value, memberAccess);
         return MemberResolver.ResolveFieldPtr(_ctx, compositeType, target.Value, field);
     }
