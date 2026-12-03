@@ -99,25 +99,7 @@ public static class TypeResolver
 
         if (TryResolve(targetNode, ctx, out var targetType))
         {
-            string elemName = targetType is ICompositeType comp ? comp.FullName : targetType.Name;
-            string arrayName = $"{elemName}_arr";
-
-            if (ctx.TypeRegistry.TryGetType(arrayName, out var existing))
-            {
-                resolvedType = existing;
-                return true;
-            }
-
-            var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);
-            var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
-            var arrayType = new ArrayType(arrayName, pointerType, structType, targetType);
-            ctx.TypeRegistry.Register(arrayName, arrayType);
-            resolvedType = arrayType;
-
-            VTable vTable = new VTable();
-            VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(ctx, arrayType));
-            VTableBuilder.Build(vTable, ctx, arrayType.Name);
-            arrayType.VTable = vTable;
+            resolvedType = ArrayHelper.GetOrCreateArrayType(ctx, targetType);
             return true;
         }
         BifyDebug.Log("Dint resolved");

@@ -52,8 +52,8 @@ public static class DestructorSynthesizer
         if (arrayType.ItemType.IsReference)
         {
             var lenVal = arrayType.LoadLen(ctx, arrayPtr);
-            var indexPtr = ctx.Builder.BuildAlloca(ctx.Context.Int32Type, "idx");
-            ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, 0), indexPtr);
+            var indexPtr = ctx.Builder.BuildAlloca(ctx.Context.Int64Type, "idx");
+            ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(ctx.Context.Int64Type, 0), indexPtr);
 
             var loopCond = function.AppendBasicBlock("loop_cond");
             var loopBody = function.AppendBasicBlock("loop_body");
@@ -62,7 +62,7 @@ public static class DestructorSynthesizer
             ctx.Builder.BuildBr(loopCond);
 
             ctx.Builder.PositionAtEnd(loopCond);
-            var currentIdx = ctx.Builder.BuildLoad2(ctx.Context.Int32Type, indexPtr, "i");
+            var currentIdx = ctx.Builder.BuildLoad2(ctx.Context.Int64Type, indexPtr, "i");
             var cond = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, currentIdx, lenVal, "cond");
             ctx.Builder.BuildCondBr(cond, loopBody, loopExit);
 
@@ -70,7 +70,7 @@ public static class DestructorSynthesizer
             var elemSlot = ctx.Builder.BuildInBoundsGEP2(arrayType.ItemType.Type, dataPtr, new[] { currentIdx }, "elem_slot");
             var elemPtr = ctx.Builder.BuildLoad2(arrayType.ItemType.Type, elemSlot, "elem_ptr");
             ctx.HeapControl.BuildReleaseStrong(elemPtr);
-            var nextIdx = ctx.Builder.BuildAdd(currentIdx, LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, 1), "next_i");
+            var nextIdx = ctx.Builder.BuildAdd(currentIdx, LLVMValueRef.CreateConstInt(ctx.Context.Int64Type, 1), "next_i");
             ctx.Builder.BuildStore(nextIdx, indexPtr);
             ctx.Builder.BuildBr(loopCond);
 

@@ -68,6 +68,11 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             raw = [.. args.Select(a => a.Value.Value)];
         }
 
+        else if (type is ArrayType arrayType)
+        {
+            callee = method.FunctionValue;
+            raw = ArrayHelper.BuildRuntimeArgs(_ctx, arrayType, method.Name, thisPtr!.Value, args, call);
+        }
         else
         {
             if (type is ClassType)
@@ -104,11 +109,11 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             if (lval.Type is StructType st)
                 return (lval.Pointer, st, null);
 
-            if (lval.Type is ClassType cls)
+            if (lval.Type is ReferenceType refType && lval.Type is ICompositeType compositeType)
             {
-                var ptr = _ctx.Builder.BuildLoad2(cls.Type, lval.Pointer, "this_ptr");
-                var val = UpgradeWeakReference(new TypedValue(ptr, cls, lval.IsWeak));
-                return (val.Value, cls, null);
+                var ptr = _ctx.Builder.BuildLoad2(refType.Type, lval.Pointer, "this_ptr");
+                var val = UpgradeWeakReference(new TypedValue(ptr, refType, lval.IsWeak));
+                return (val.Value, compositeType, null);
             }
 
             Fail(
@@ -123,10 +128,10 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return (tmp, rvalStruct, null);
         }
 
-        if (left.Type is ClassType rvalClass)
+        if (left.Type is ReferenceType && left.Type is ICompositeType rvalComposite)
         {
             var val = UpgradeWeakReference(left);
-            return (val.Value, rvalClass, null);
+            return (val.Value, rvalComposite, null);
         }
 
         if (left.Type is ModuleType moduleType)

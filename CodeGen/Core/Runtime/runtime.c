@@ -3,9 +3,25 @@
 #include <stdio.h>
 #include <string.h>
 
-#define OBJECT_VPTR_OFFSET 0
-#define OBJECT_STRONG_OFFSET 8
-#define OBJECT_WEAK_OFFSET 12
+#define ARRAY_SLOT_PTR(array, index)                                                               \
+    ((void *)((uint8_t *)(array)->data + (index) * (array)->element_size))
+
+#define ARRAY_GET_PTR(array, index)                                                                \
+    (*(void **)((uint8_t *)(array)->data + (index) * (array)->element_size))
+
+typedef struct {
+    void **vtable;
+    uint32_t strong_count;
+    uint32_t weak_count;
+} ArcReference;
+
+typedef struct {
+    ArcReference base;
+    void *data;
+    size_t len;
+    size_t cap;
+    size_t element_size;
+} ArrayReference;
 
 #define STACK_SIZE 256
 
@@ -19,27 +35,22 @@ typedef struct {
 static StackFrame stack[STACK_SIZE];
 static int top = -1;
 
-void writeLine(int space, const char *file, int targetLine)
-{
+void writeLine(int space, const char *file, int targetLine) {
     char res[256] = "";
-    for (int i = 0; i < space && strlen(res) < sizeof(res) - 1; i++)
-    {
+    for (int i = 0; i < space && strlen(res) < sizeof(res) - 1; i++) {
         strncat(res, " ", sizeof(res) - strlen(res) - 1);
     }
 
     FILE *fptr = fopen(file, "r");
-    if (fptr == NULL)
-    {
+    if (fptr == NULL) {
         return;
     }
 
     int currentLine = 0;
     char line[256];
-    while (fgets(line, sizeof(line), fptr) != NULL)
-    {
+    while (fgets(line, sizeof(line), fptr) != NULL) {
         currentLine++;
-        if (currentLine == targetLine)
-        {
+        if (currentLine == targetLine) {
             strncat(res, line, sizeof(res) - strlen(res) - 1);
             break;
         }
@@ -49,11 +60,9 @@ void writeLine(int space, const char *file, int targetLine)
     printf("%s", res);
 }
 
-void printStackTrace()
-{
+void printStackTrace() {
     int start = (top >= 4) ? top - 4 : 0;
-    for (int i = top; i >= start; i--)
-    {
+    for (int i = top; i >= start; i--) {
         StackFrame frame = stack[i];
         char fileInfo[256];
         snprintf(fileInfo, sizeof(fileInfo), "      File '%s', Line: %d", frame.file, frame.line);
@@ -62,10 +71,8 @@ void printStackTrace()
     }
 }
 
-void pushFrame(int line, const char *file)
-{
-    if (top >= STACK_SIZE - 1)
-    {
+void pushFrame(int line, const char *file) {
+    if (top >= STACK_SIZE - 1) {
         printf("\x1B[31mStackOverflow: Recursion depth exceeded!\x1B[0m\n");
         printStackTrace();
         fflush(stdout);
@@ -79,129 +86,211 @@ void pushFrame(int line, const char *file)
     stack[top] = stackFrame;
 }
 
-void popFrame()
-{
-    if (top > -1)
-    {
+void popFrame() {
+    if (top > -1) {
         top -= 1;
     }
 }
 
-void panic(const char *message, int line)
-{
+void panic(const char *message, int line) {
     fprintf(stderr, "\x1B[31mPanic at line %d: %s\x1B[0m\n", line, message);
     fflush(stderr);
     exit(1);
 }
 
-uint32_t *object_strong_ptr(void *object)
-{
-    return (uint32_t *)((uint8_t *)object + OBJECT_STRONG_OFFSET);
-}
-
-uint32_t *object_weak_ptr(void *object)
-{
-    return (uint32_t *)((uint8_t *)object + OBJECT_WEAK_OFFSET);
-}
-
-void *gc_alloc(size_t size, void *vtable)
-{
-    void *ptr = calloc(1, size);
-    if (ptr == NULL)
-    {
+void *gc_alloc(size_t size, void *vtable) {
+    ArcReference *ref = calloc(1, size);
+    if (ref == NULL) {
         panic("Out of memory during gc_alloc", __LINE__);
     }
 
-    *(void **)((uint8_t *)ptr + OBJECT_VPTR_OFFSET) = vtable;
-    *object_strong_ptr(ptr) = 1;
-    *object_weak_ptr(ptr) = 1;
+    ref->vtable = (void **)vtable;
+    ref->strong_count = 1;
+    ref->weak_count = 1;
 
-    return ptr;
+    return ref;
 }
 
-void gc_retainStrong(void *ptr)
-{
-    if (ptr == NULL) return;
+void gc_retainStrong(void *ptr) {
+    if (ptr == NULL)
+        return;
 
-    uint32_t *strongCount = object_strong_ptr(ptr);
-    if (*strongCount == 0)
-    {
+    ArcReference *ref = (ArcReference *)ptr;
+    if (ref->strong_count == 0) {
         panic("ARC Use-After-Free: gc_retainStrong called on dead object!", __LINE__);
     }
-    (*strongCount)++;
+    ref->strong_count++;
 }
 
-void gc_retainWeak(void *ptr)
-{
-    if (ptr == NULL) return;
-    (*object_weak_ptr(ptr))++;
+void gc_retainWeak(void *ptr) {
+    if (ptr == NULL)
+        return;
+
+    ArcReference *ref = (ArcReference *)ptr;
+    ref->weak_count++;
 }
 
-void gc_releaseWeak(void *ptr)
-{
-    if (ptr == NULL) return;
+void gc_releaseWeak(void *ptr) {
+    if (ptr == NULL)
+        return;
 
-    uint32_t *weakCount = object_weak_ptr(ptr);
-    if (*weakCount == 0)
-    {
+    ArcReference *ref = (ArcReference *)ptr;
+    if (ref->weak_count == 0) {
         panic("ARC Double Free: gc_releaseWeak underflow!", __LINE__);
     }
 
-    (*weakCount)--;
-    if (*weakCount == 0)
-    {
-        free(ptr);
+    ref->weak_count--;
+    if (ref->weak_count == 0) {
+        free(ref);
     }
 }
 
-void gc_releaseStrong(void *ptr)
-{
-    if (ptr == NULL) return;
+void gc_releaseStrong(void *ptr) {
+    if (ptr == NULL)
+        return;
 
-    uint32_t *strongCount = object_strong_ptr(ptr);
-    if (*strongCount == 0)
-    {
+    ArcReference *ref = (ArcReference *)ptr;
+    if (ref->strong_count == 0) {
         panic("ARC Double Free: gc_releaseStrong called on dead object!", __LINE__);
     }
 
-    (*strongCount)--;
-    if (*strongCount == 0)
-    {
-        void **vtable = *(void ***)ptr;
-        if (vtable != NULL && vtable[0] != NULL)
-        {
-            DestructorFunc dtor = (DestructorFunc)vtable[0];
-            dtor(ptr);
+    ref->strong_count--;
+    if (ref->strong_count == 0) {
+        if (ref->vtable != NULL && ref->vtable[0] != NULL) {
+            DestructorFunc dtor = (DestructorFunc)ref->vtable[0];
+            dtor(ref);
         }
 
-        gc_releaseWeak(ptr);
+        gc_releaseWeak(ref);
     }
 }
 
-void *gc_upgradeWeak(void *ptr)
-{
-    if (ptr == NULL) return NULL;
+void *gc_upgradeWeak(void *ptr) {
+    if (ptr == NULL)
+        return NULL;
 
-    uint32_t *strongCount = object_strong_ptr(ptr);
-    if (*strongCount == 0)
-    {
+    ArcReference *ref = (ArcReference *)ptr;
+    if (ref->strong_count == 0) {
         return NULL;
     }
 
-    (*strongCount)++;
-    return ptr;
+    ref->strong_count++;
+    return ref;
 }
-void* raw_alloc(size_t size)
-{
-    void* ptr = malloc(size);
-    if (ptr == NULL)
-    {
+void *raw_alloc(size_t size) {
+    void *ptr = malloc(size);
+    if (ptr == NULL) {
         panic("Out of memory during raw_alloc", __LINE__);
     }
     return ptr;
 }
 
-void raw_free(void* ptr)
-{
-    free(ptr);
+void raw_free(void *ptr) { free(ptr); }
+void __bify_array_grow(ArrayReference *array) {
+    if (array->len < array->cap) {
+        return;
+    }
+
+    if (array->cap > SIZE_MAX / 2) {
+        panic("array capacity overflow", __LINE__);
+    }
+
+    size_t newCap = array->cap == 0 ? 2 : array->cap * 2;
+
+    if (newCap > SIZE_MAX / array->element_size) {
+        panic("array allocation overflow", __LINE__);
+    }
+
+    void *newData = realloc(array->data, newCap * array->element_size);
+
+    if (newData == NULL) {
+        panic("out of memory during __bify_array_grow", __LINE__);
+    }
+
+    array->data = newData;
+    array->cap = newCap;
+}
+
+void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line) {
+    if (array == NULL) {
+        panic("null pointer array reference", line);
+    }
+    if (itemPtr == NULL) {
+        panic("null pointer array item", line);
+    }
+    if (isArc && *(void **)itemPtr != NULL) {
+        gc_retainStrong(*(void **)itemPtr);
+    }
+    __bify_array_grow(array);
+    memcpy(ARRAY_SLOT_PTR(array, array->len), itemPtr, array->element_size);
+    array->len++;
+}
+
+void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int isArc, int line) {
+    if (array == NULL) {
+        panic("null pointer array reference", line);
+    }
+    if (itemPtr == NULL) {
+        panic("null pointer array item", line);
+    }
+    if (index > array->len) {
+        panic("array index out of bounds", line);
+    }
+    if (isArc && *(void **)itemPtr != NULL) {
+        gc_retainStrong(*(void **)itemPtr);
+    }
+    __bify_array_grow(array);
+    if (index < array->len) {
+        memmove(ARRAY_SLOT_PTR(array, index + 1), ARRAY_SLOT_PTR(array, index),
+                (array->len - index) * array->element_size);
+    }
+    memcpy(ARRAY_SLOT_PTR(array, index), itemPtr, array->element_size);
+    array->len++;
+}
+
+void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int line) {
+    if (array == NULL) {
+        panic("null pointer array reference", line);
+    }
+    if (index >= array->len) {
+        panic("array index out of bounds", line);
+    }
+    if (isArc) {
+        gc_releaseStrong(ARRAY_GET_PTR(array, index));
+    }
+    if (index + 1 < array->len) {
+        memmove(ARRAY_SLOT_PTR(array, index), ARRAY_SLOT_PTR(array, index + 1),
+                (array->len - index - 1) * array->element_size);
+    }
+    array->len--;
+}
+
+ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int isArc, int line) {
+    if (array == NULL) {
+        panic("null pointer array reference", line);
+    }
+    if (start > end || end > array->len) {
+        panic("array slice out of bounds", line);
+    }
+
+    size_t newLen = end - start;
+
+    size_t newCap = newLen * 2;
+
+    ArrayReference *slice = gc_alloc(sizeof(ArrayReference), array->base.vtable);
+    slice->len = newLen;
+    slice->cap = newCap;
+    slice->element_size = array->element_size;
+    slice->data = newCap > 0 ? raw_alloc(newCap * array->element_size) : NULL;
+
+    if (newLen > 0) {
+        memcpy(slice->data, ARRAY_SLOT_PTR(array, start), newLen * array->element_size);
+        if (isArc) {
+            for (size_t i = 0; i < newLen; i++) {
+                gc_retainStrong(ARRAY_GET_PTR(slice, i));
+            }
+        }
+    }
+
+    return slice;
 }

@@ -75,11 +75,12 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
 
         var arrPointer = _ctx.Builder.BuildLoad2(arrType.Type, targetValue.Pointer, "loaded_arr");
         var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode), BifyType.CreateInt(_ctx));
+        var index64 = _ctx.Builder.BuildSExt(indexValue.Value, _ctx.Context.Int64Type, "idx64");
         var lengthValue = arrType.LoadLen(_ctx, arrPointer);
-        var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, indexValue.Value, lengthValue);
+        var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, index64, lengthValue);
         _ctx.RuntimePanic.EmitPanicIf(condition, "array index out of bounds.", indexOperator.IndexNode, "out_of_bounds", "in_bounds");
         var loadedData = arrType.LoadData(_ctx, arrPointer);
-        var gep = _ctx.Builder.BuildInBoundsGEP2(arrType.ItemType.Type, loadedData, [indexValue.Value]);
+        var gep = _ctx.Builder.BuildInBoundsGEP2(arrType.ItemType.Type, loadedData, [index64]);
 
         lvalue = new LValue(gep, arrType.ItemType, targetValue.IsConstant, false);
         return true;

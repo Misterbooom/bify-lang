@@ -26,22 +26,24 @@ public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
         var arcPtr = _ctx.HeapControl.BuildAlloc(sizeVal, arrayType.VTable.GlobalValue);
         var dataSlot = arrayType.GetDataSlot(_ctx, arcPtr);
         var elementSize = _ctx.GetAbiSize(arrayType.ItemType.Type);
-        var totalSize = LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, elementSize * (ulong)elements.Length);
+        ulong length = (ulong)elements.LongLength;
+        ulong capacity = length == 0 ? 2 : length * 2;
+        var totalSize = LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, elementSize * capacity);
 
         var rawPtr = _ctx.HeapControl.BuildRawAlloc(totalSize);
         _ctx.Builder.BuildStore(rawPtr, dataSlot);
-        InitMeta(arrayType, arcPtr, (ulong)elements.LongLength, elementSize);
+        InitMeta(arrayType, arcPtr, length, capacity, elementSize);
         InitArrayData(rawPtr, elements, arrayType.ItemType);
         return arcPtr;
     }
 
-    private void InitMeta(ArrayType arrayType, LLVMValueRef arcPtr, ulong length, ulong elementSize)
+    private void InitMeta(ArrayType arrayType, LLVMValueRef arcPtr, ulong length, ulong capacity, ulong elementSize)
     {
         var lengthPointer = arrayType.GetLenSlot(_ctx, arcPtr);
         var capPointer = arrayType.GetCapSlot(_ctx, arcPtr);
         var elementSizePointer = arrayType.GetElementSizeSlot(_ctx, arcPtr);
-        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, length), lengthPointer);
-        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, length * 2), capPointer);
+        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, length), lengthPointer);
+        _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, capacity), capPointer);
         _ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, elementSize), elementSizePointer);
     }
 
