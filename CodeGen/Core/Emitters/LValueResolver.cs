@@ -74,7 +74,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
         }
 
         var arrPointer = _ctx.Builder.BuildLoad2(arrType.Type, targetValue.Pointer, "loaded_arr");
-        var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode, BifyType.CreateI32(_ctx)), BifyType.CreateI32(_ctx));
+        var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode, BifyType.CreateU64(_ctx)), BifyType.CreateU64(_ctx));
         var index64 = _ctx.Builder.BuildSExt(indexValue.Value, _ctx.Context.Int64Type, "idx64");
         var lengthValue = arrType.LoadLen(_ctx, arrPointer);
         var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, index64, lengthValue);
