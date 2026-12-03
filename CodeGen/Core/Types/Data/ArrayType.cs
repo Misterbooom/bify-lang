@@ -97,8 +97,31 @@ public static class ArrayHelper
         VTableBuilder.Build(vTable, ctx, arrayType.Name);
         arrayType.VTable = vTable;
 
+        RegisterFields(ctx, arrayType);
         RegisterMethods(ctx, arrayType);
         return arrayType;
+    }
+
+    public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
+    {
+        var lenCapType = BifyType.CreateU64(ctx);
+        arrayType.Fields["length"] = new ClassField(
+            name: "length",
+            type: lenCapType,
+            value: null,
+            accessLevel: AccessLevel.PUBLIC,
+            index: (int)ArrayType.LenIndex,
+            flags: FieldFlags.CONST,
+            declaringType: arrayType);
+
+        arrayType.Fields["capacity"] = new ClassField(
+            name: "capacity",
+            type: lenCapType,
+            value: null,
+            accessLevel: AccessLevel.PUBLIC,
+            index: (int)ArrayType.CapIndex,
+            flags: FieldFlags.CONST,
+            declaringType: arrayType);
     }
 
     public static void RegisterMethods(CodeGenContext ctx, ArrayType arrayType)

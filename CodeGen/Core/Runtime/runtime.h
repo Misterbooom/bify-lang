@@ -1,6 +1,22 @@
 #ifndef STDC_H
 #define STDC_H
 #include <stddef.h>
+#include <stdint.h>
+
+typedef struct {
+    void **vtable;
+    uint32_t strong_count;
+    uint32_t weak_count;
+} ArcReference;
+
+typedef struct {
+    ArcReference base;
+    void *data;
+    size_t len;
+    size_t cap;
+    size_t element_size;
+} ArrayReference;
+
 typedef struct StackFrame
 {
     int line;
@@ -20,4 +36,9 @@ void *__bify_gc_upgradeWeak(void *ptr);
 void __bify_printStackTrace();
 void* __bify_raw_alloc(size_t size);
 void __bify_raw_free(void* ptr);
+void __bify_array_grow(ArrayReference *array);
+void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line);
+void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int isArc, int line);
+void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int line);
+ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int isArc, int line);
 #endif // STDC_H
