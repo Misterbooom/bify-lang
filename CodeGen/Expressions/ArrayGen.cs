@@ -25,26 +25,11 @@ public class  ArrayGen(CodeGenContext ctx):CodeGenBase(ctx)
         var elements = ResolveElements(arrayNode.Arguments,  (ArrayType)expectedType);
         ValidateArray(elements, arrayNode, expectedType);
         var itemType = ((ArrayType)expectedType)?.ItemType ?? (elements.Length > 0 ? elements[0].Type : null);
-        var name = itemType is ICompositeType comp ? comp.FullName : itemType!.Name;
-        if (!_ctx.TypeRegistry.TryGetType($"{name}_arr", out var type))
-        {
-            var pointerType = LLVMTypeRef.CreatePointer(_ctx.Context.Int64Type, 0);
-            type = new ArrayType($"{name}_arr", pointerType, ArrayType.GenerateArrayStruct(_ctx, $"{name}_arr"), itemType!);
-            _ctx.TypeRegistry.Register(type.Name, type);
-            VTable vTable = new VTable();
-            VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(_ctx, (ArrayType)type));
-            VTableBuilder.Build(vTable, _ctx, type.Name);
-            ((ArrayType)type).VTable = vTable;
-        }
-
-        if (type is not ArrayType arrayType)
-        {
-            throw new InvalidOperationException($"expected array type but got: {type}");
-        }
+        var arrayType = ArrayHelper.GetOrCreateArrayType(_ctx, itemType!);
         BifyDebug.Log($"Array item count: {elements.Length}");
         var instance = new InstanceBuilder(_ctx).BuildArrayInstance(arrayType, elements);
         BifyDebug.Log($"Array instance: {instance}");
-        return new TypedValue(instance, type);
+        return new TypedValue(instance, arrayType);
     }
 
     private void ValidateArray(TypedValue[] arr, AstNode fallbackNode, BifyType? expectedType = null)
