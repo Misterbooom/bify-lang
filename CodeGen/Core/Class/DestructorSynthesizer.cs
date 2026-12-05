@@ -17,7 +17,7 @@ public static class DestructorSynthesizer
         var funcType = LLVMTypeRef.CreateFunction(returnType.Type, paramTypes, false);
         var mangledName = NameMangler.GenerateMethodName(ctx.ModuleContext.Name, classType.Name,
             DestructorSynthesizer.DestructorName);
-        var signature = new CallableType(DestructorSynthesizer.DestructorName, mangledName, [], returnType, funcType);
+        var signature = new CallableType(DestructorSynthesizer.DestructorName, mangledName, [], returnType, funcType, isMethod: true);
 
         return new ClassMethod(
             name: DestructorName,

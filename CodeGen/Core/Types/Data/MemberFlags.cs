@@ -28,4 +28,6 @@ public enum MethodFlags
     ABSTRACT = 1 << 2,
     FINAL    = 1 << 3,
     STATIC   = 1 << 4,
+    UNSAFE = 1 << 5,
 }
+

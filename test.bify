@@ -1,13 +1,11 @@
-func printArray(arr:i32[]){
-    for (mut i:u64 = 0;i < arr.len;i++){
-        printf("%d, ", arr[i]);
+class Yea{
+    unsafe func mey(){
     }
 }
+unsafe func test(){
+}
 func main() {
-    mut arr:i32[] = [];
-    for (mut i = 0;i < 10; i++){
-        arr.add(i);
+    unsafe{
+        printf("%d", 1);
     }
-    printArray(arr);
-    
 }

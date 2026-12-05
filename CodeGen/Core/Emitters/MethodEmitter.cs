@@ -29,42 +29,16 @@ public class MethodEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
             _ctx.Builder.BuildUnreachable();
             return;
         }
-        List<ParameterInfo> parameters = [];
-
-        if (!classMethod.IsStatic)
-        {
-            parameters =
-            [
-                new("this", (BifyType)classMethod.DeclaringType, false, null),
-                .. classMethod.Parameters
-            ];
-        }
-        else
-        {
-            parameters = [.. classMethod.Parameters];
-        }
-
-
-        var returnType = classMethod.Signature.ReturnType;
-        bool isDestructor = classMethod.Name == DestructorSynthesizer.DestructorName;
-        bool isConstructor = classMethod.Name == "constructor";
-        BifyDebug.Log("isConstuctor " + isConstructor);
-
         if (classMethod.FunctionValue.Handle == IntPtr.Zero)
         {
             throw new InvalidOperationException("Method value is null.");
         }
 
-
         _bodyEmitter.Emit(
             classMethod.FunctionValue,
-            returnType,
-            parameters,
+            classMethod.Signature,
             classMethod.Body,
-            isMethod: true,
-            isDestructor: isDestructor,
-            isConstructor: isConstructor,
-            isStatic:classMethod.IsStatic,
+            isStatic: classMethod.IsStatic,
             declaringClass: classMethod.DeclaringType);
     }
 }

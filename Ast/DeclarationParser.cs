@@ -79,7 +79,7 @@ internal class DeclarationParser(AstBuilder builder)
     private static List<AstNode> CollectFlags(List<Token> tokens, ref int i)
     {
         List<AstNode> flags = [];
-        while (i < tokens.Count && tokens[i].Type is TokenType.IDENTIFIER)
+        while (i < tokens.Count && tokens[i].Type is TokenType.IDENTIFIER or TokenType.UNSAFE)
         {
             Token flagTok = tokens[i++];
             flags.Add(new AstIdentifier(flagTok, flagTok.Value));

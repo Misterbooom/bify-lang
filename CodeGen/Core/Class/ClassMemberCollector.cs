@@ -88,7 +88,7 @@ public static class ClassMemberCollector
         paramTypes.AddRange(parameters.Select(p => p.Type.Type));
         var mangledName = NameMangler.GenerateMethodName(ctx.ModuleContext.Name, classType.Name, name);
         var funcType = LLVMTypeRef.CreateFunction(returnType.Type, paramTypes.ToArray(), false);
-        var signature = new CallableType(name, mangledName, [.. parameters], returnType, funcType, true);
+        var signature = new CallableType(name, mangledName, [.. parameters], returnType, funcType, isMethod: true);
         var functionValue = ctx.Module.AddFunction(mangledName, funcType);
 
         if (methodFlags.HasFlag(MethodFlags.ABSTRACT) && !classType.Flags.HasFlag(TypeFlags.ABSTRACT))
@@ -117,7 +117,7 @@ public static class ClassMemberCollector
     {
         var voidType = BifyType.CreateVoid(ctx);
         var fnType = LLVMTypeRef.CreateFunction(voidType.Type, [], false);
-        var type = new CallableType(name, name, [], voidType, fnType, true);
+        var type = new CallableType(name, name, [], voidType, fnType, isMethod: true);
         return new ClassMethod(name, type, default, AccessLevel.PUBLIC, -1, classType, isPoison: true);
     }
 

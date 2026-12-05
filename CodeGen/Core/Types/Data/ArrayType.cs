@@ -105,6 +105,7 @@ public static class ArrayHelper
     public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
     {
         var lenCapType = BifyType.CreateU64(ctx);
+        var rawType = new RawPointerType();
         arrayType.Fields["len"] = new ClassField(
             name: "len",
             type: lenCapType,
@@ -122,6 +123,15 @@ public static class ArrayHelper
             index: (int)ArrayType.CapIndex,
             flags: FieldFlags.CONST,
             declaringType: arrayType);
+        arrayType.Fields["raw"] = new ClassField(
+            name:"raw",
+            type: rawType,
+            value: null,
+            accessLevel: AccessLevel.PUBLIC,
+            index:(int)ArrayType.DataIndex,
+            flags: FieldFlags.CONST,
+            declaringType: arrayType
+            );
     }
 
     public static void RegisterMethods(CodeGenContext ctx, ArrayType arrayType)
@@ -193,7 +203,7 @@ public static class ArrayHelper
         int lineNumber = callSite.LineNumber > 0 ? callSite.LineNumber : ctx.CurrentLine;
         var line = LLVMValueRef.CreateConstInt(
             ctx.Context.Int32Type,
-            unchecked((ulong)(uint)lineNumber),
+            unchecked((uint)lineNumber),
             true);
 
         return methodName switch

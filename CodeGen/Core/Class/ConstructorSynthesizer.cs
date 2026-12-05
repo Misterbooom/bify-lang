@@ -15,7 +15,7 @@ public static class ConstructorSynthesizer
         var funcType = LLVMTypeRef.CreateFunction(returnType.Type, paramTypes, false);
         var mangledName = NameMangler.GenerateMethodName(ctx.ModuleContext.Name, classType.Name,
             "constructor");
-        var signature = new CallableType("constructor", mangledName, [], returnType, funcType);
+        var signature = new CallableType("constructor", mangledName, [], returnType, funcType, isMethod: true);
 
         return new ClassMethod(
             name: "constructor",

@@ -9,8 +9,8 @@ namespace BifyLang.CodeGen.Core.Validators;
 
 public static class FlagChecker
 {
-    private static readonly HashSet<string> _functionFlags = ["public", "private"];
-    private static readonly HashSet<string> _methodFlags = ["public", "private", "protected", "virtual", "override", "abstract", "final", "static"];
+    private static readonly HashSet<string> _functionFlags = ["public", "private", "unsafe"];
+    private static readonly HashSet<string> _methodFlags = ["public", "private", "protected", "virtual", "override", "abstract", "final", "static", "unsafe"];
     private static readonly HashSet<string> _structMethodFlags = ["public", "private"];
     private static readonly HashSet<string> _attributeFlags = ["public", "private", "protected", "weak", "mut", "val", "static"];
     private static readonly HashSet<string> _structAttributeFlags = ["public", "private", "mut", "val"];
@@ -33,6 +33,7 @@ public static class FlagChecker
         ["abstract"] = MethodFlags.ABSTRACT,
         ["final"] = MethodFlags.FINAL,
         ["static"] = MethodFlags.STATIC,
+        ["unsafe"] = MethodFlags.UNSAFE,
     };
 
     private static readonly Dictionary<string, TypeFlags> _typeMap = new()
@@ -89,6 +90,17 @@ public static class FlagChecker
         return isStruct ? CheckStructFlags(list, out error) : CheckClassFlags(list, out error);
     }
 
+    public static bool ParseFunctionFlags(
+        AstFlag? flagNode,
+        out AccessLevel accessLevel,
+        out bool isUnsafe,
+        out string? error)
+    {
+        var list = flagNode?.ToStringArray().ToList() ?? [];
+        accessLevel = ParseAccessLevel(list, AccessLevel.PRIVATE);
+        isUnsafe = list.Contains("unsafe");
+        return CheckFunctionFlags(list, out error);
+    }
     public static bool CheckFunctionFlags(IEnumerable<string> flags, out string? error) =>
         Check(flags, _functionFlags, "function", out error);
 

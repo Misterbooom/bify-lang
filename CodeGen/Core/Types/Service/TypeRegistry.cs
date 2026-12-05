@@ -28,6 +28,7 @@ public class TypeRegistry
         Register("string", BifyType.CreateString(ctx));
         Register("null", BifyType.CreateNull(ctx));
         Register("double", BifyType.CreateDouble(ctx));
+        Register("ptr", new RawPointerType());
     }
 
     public void Register(string name, BifyType type)

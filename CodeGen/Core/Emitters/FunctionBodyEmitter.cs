@@ -17,16 +17,16 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
 
     public void Emit(
         LLVMValueRef function,
-        BifyType returnType,
-        IReadOnlyList<ParameterInfo> parameters,
+        CallableType callableType,
         AstNode? body,
-
-        bool isMethod = false,
-        bool isConstructor = false,
-        bool isDestructor = false,
         bool isStatic = false,
         ICompositeType? declaringClass = null)
     {
+        bool isMethod = callableType.IsMethod;
+        bool isDestructor = isMethod && callableType.Name == DestructorSynthesizer.DestructorName;
+        bool isConstructor = isMethod && callableType.Name == "constructor";
+        var returnType = callableType.ReturnType;
+
         LLVMBasicBlockRef? dtorCleanup = null;
 
         var entry = function.AppendBasicBlock("entry");
@@ -39,7 +39,8 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
         using (_ctx.EnterScope())
         {
             _ctx.CurrentScope.FunctionName = function.Name;
-            BindParameters(function, parameters, isMethod, declaringClass, isStatic);
+            _ctx.CurrentScope.IsUnsafe = callableType.IsUnsafe;
+            BindParameters(function, callableType, declaringClass, isStatic);
             _ctx.CurrentScope.IsDestructor = isDestructor;
             if (isConstructor && declaringClass != null)
             {
@@ -118,34 +119,44 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
         _ctx.Builder.BuildCall2(dtorType, parentDtor, [thisVal]);
     }
 
-    private void BindParameters(LLVMValueRef function, IReadOnlyList<ParameterInfo> parameters, bool isMethod, ICompositeType? declaringClass, bool isStatic = false)
+    private void BindParameters(LLVMValueRef function, CallableType callableType, ICompositeType? declaringClass, bool isStatic = false)
     {
-        for (uint i = 0; i < parameters.Count; i++)
+        uint offset = 0;
+        if (callableType.IsMethod && !isStatic && declaringClass != null)
         {
-            var param = parameters[(int)i];
+            var thisType = (BifyType)declaringClass;
+            var thisVal = function.GetParam(0);
+            thisVal.Name = "this";
             LLVMValueRef ptr;
-            var paramVal = function.GetParam(i);
-            paramVal.Name = param.Name;
-            if (declaringClass is StructType  && i ==0  && isMethod)
+            if (declaringClass is StructType)
             {
-
-                ptr = paramVal;
+                ptr = thisVal;
             }
             else
             {
-                var alloca = _ctx.Builder.BuildAlloca(param.Type.Type, param.Name);
-                _ctx.Builder.BuildStore(paramVal, alloca);
+                var alloca = _ctx.Builder.BuildAlloca(thisType.Type, "this");
+                _ctx.Builder.BuildStore(thisVal, alloca);
                 ptr = alloca;
             }
 
-            bool isThisParam = isMethod && i == 0 && !isStatic;
+            _ctx.CurrentScope.Define("this", ptr, thisType, false);
+            offset = 1;
+        }
 
-            if (param.Type.IsReference && !isThisParam)
+        for (uint i = 0; i < callableType.ParametersType.Length; i++)
+        {
+            var param = callableType.ParametersType[i];
+            var paramVal = function.GetParam(i + offset);
+            paramVal.Name = param.Name;
+            var alloca = _ctx.Builder.BuildAlloca(param.Type.Type, param.Name);
+            _ctx.Builder.BuildStore(paramVal, alloca);
+
+            if (param.Type.IsReference)
             {
                 _ctx.HeapControl.BuildRetainStrong(paramVal);
             }
 
-            _ctx.CurrentScope.Define(param.Name, ptr, param.Type, param.IsConst);
+            _ctx.CurrentScope.Define(param.Name, alloca, param.Type, param.IsConst);
         }
     }
 }
