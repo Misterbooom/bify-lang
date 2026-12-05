@@ -1,6 +1,7 @@
 #nullable enable
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
+using BifyLang.CodeGen.Core.Emitters;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.Exceptions;
@@ -19,6 +20,10 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return HandleIncDec(op);
         }
 
+        if (op.Token.Type is TokenType.REF)
+        {
+            return HandleRef(op);
+        }
         if (isStatement)
         {
             return Fail<TypedValue>("invalid statement", DiagnosticKind.SYNTAX, op);
@@ -31,30 +36,24 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
             TokenType.ADD => HandlePos(value, op),
             TokenType.NOT => HandleNot(value, op),
             _ => Fail<TypedValue>($"Unexpected unary operator: {op.Token.Value}", DiagnosticKind.SYNTAX, op)
+
         };
     }
 
-    private (LLVMValueRef Pointer, BifyType Type, string Name) ResolveIncDecTarget(AstUnaryOperator op)
+    private (LLVMValueRef Pointer, BifyType Type) ResolveTarget(AstUnaryOperator op)
     {
-        if (op.Operand is not AstIdentifier id)
-            return Fail<(LLVMValueRef, BifyType, string)>($"Operator '{op.Token.Value}' requires a variable", DiagnosticKind.TYPE, op);
+        LValue lvalue = new LValueResolver(_ctx).ResolveLValue(op.Operand);
 
-        if (!_ctx.CurrentScope.TryLookup(id.Name, out var symbol))
-            return Fail<(LLVMValueRef, BifyType, string)>($"Variable '{id.Name}' is not defined", DiagnosticKind.NAME, id);
+        if (lvalue.IsConstant)
+            return Fail<(LLVMValueRef, BifyType)>($"Cannot mutate constant field", DiagnosticKind.TYPE, op);
 
-        if (symbol.IsPoison)
-            return AbortPoison<(LLVMValueRef, BifyType, string)>();
-
-        if (symbol.IsConstant)
-            return Fail<(LLVMValueRef, BifyType, string)>($"Cannot mutate constant variable '{symbol.Name}'", DiagnosticKind.TYPE, op);
-
-        return (symbol.Pointer, symbol.Type, symbol.Name);
+        return (lvalue.Pointer, lvalue.Type );
     }
 
     private TypedValue HandleIncDec(AstUnaryOperator op)
     {
-        var (pointer, type, name) = ResolveIncDecTarget(op);
-        var curr = _ctx.Builder.BuildLoad2(type.Type, pointer, name);
+        var (pointer, type) = ResolveTarget(op);
+        var curr = _ctx.Builder.BuildLoad2(type.Type, pointer, "lvalue_load");
         var isInc = op.Token.Type == TokenType.INCREMENT;
 
         LLVMValueRef next;
@@ -77,6 +76,11 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
         return new TypedValue(op.IsPrefix ? next : curr, type);
     }
 
+    private TypedValue HandleRef(AstUnaryOperator op)
+    {
+        LValue lValue =  new LValueResolver(_ctx).ResolveLValue(op.Operand);
+        return new TypedValue(lValue.Pointer,new RefType( $"ref {lValue.Type.Name}", lValue.Type, lValue.Type.Type, lValue.IsConstant));
+    }
     private TypedValue HandleNeg(TypedValue val, AstUnaryOperator op)
     {
         if (val.Type.IsSignedInteger)

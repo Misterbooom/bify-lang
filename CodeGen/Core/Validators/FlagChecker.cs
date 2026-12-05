@@ -12,12 +12,12 @@ public static class FlagChecker
     private static readonly HashSet<string> _functionFlags = ["public", "private", "unsafe"];
     private static readonly HashSet<string> _methodFlags = ["public", "private", "protected", "virtual", "override", "abstract", "final", "static", "unsafe"];
     private static readonly HashSet<string> _structMethodFlags = ["public", "private"];
-    private static readonly HashSet<string> _attributeFlags = ["public", "private", "protected", "weak", "mut", "val", "static"];
+    private static readonly HashSet<string> _attributeFlags = ["public", "private", "protected", "weak", "mut", "val", "static", "ref"];
     private static readonly HashSet<string> _structAttributeFlags = ["public", "private", "mut", "val"];
     private static readonly HashSet<string> _classFlags = ["public", "private", "static", "final", "abstract"];
     private static readonly HashSet<string> _structFlags = ["public", "private"];
-    private static readonly HashSet<string> _variableFlags = ["mut", "val", "weak"];
-    private static readonly HashSet<string> _parameterFlags = ["mut", "val"];
+    private static readonly HashSet<string> _variableFlags = ["mut", "val", "weak", "ref"];
+    private static readonly HashSet<string> _parameterFlags = ["mut", "val", "ref"];
 
     private static readonly Dictionary<string, FieldFlags> _fieldMap = new()
     {

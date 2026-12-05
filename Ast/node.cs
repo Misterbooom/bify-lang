@@ -355,7 +355,7 @@ public class AstParam(AstNode type, AstNode name, AstNode value, AstNode flag)
     public readonly AstNode Type = type, Name = name, Flag = flag, Value = value;
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
-        [("Type: ", Type), ("Name: ", Name), ("Flag: ", Flag)];
+        [("Type: ", Type), ("Name: ", Name), ("Value: ", Value), ("Flag: ", Flag)];
 }
 
 public class AstNamedArg(AstNode name, AstNode value):AstNode(name?.Token ?? value?.Token ?? new Token(TokenType.AND, "Arg"))

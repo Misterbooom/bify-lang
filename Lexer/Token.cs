@@ -5,6 +5,7 @@ namespace BifyLang.Lexer
     public enum TokenType
     {
         NEW,
+        REF,
         CONSTRUCTOR,
         DESTRUCTOR,
         CLASS,

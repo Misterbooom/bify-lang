@@ -16,7 +16,10 @@ public static class TypeCaster
         {
             return fromStruct.FullName == toStruct.FullName;
         }
-
+        if (from is RefType fromRef && to is RefType toRef)
+        {
+            return fromRef.InnerType.Name == toRef.InnerType.Name;
+        }
         if (from.Name == to.Name)
             return true;
 
@@ -71,6 +74,14 @@ public static class TypeCaster
             return ctx.Fail<TypedValue>($"cannot convert '{valClass.Name}' to '{tgtClass.Name}'",
                 DiagnosticKind.TYPE);
         }
+        if (value.Type is RefType fromRef && targetType is RefType toRef && fromRef.Name == toRef.Name)
+        {
+            if (fromRef.IsConst && !toRef.IsConst)
+            {
+                return ctx.Fail<TypedValue>($"cannot convert const reference to mutable reference.", DiagnosticKind.TYPE);
+            }
+            return value;
+        }
 
         if (value.Type is StructType valStruct && targetType is StructType targetStruct)
         {
@@ -89,8 +100,7 @@ public static class TypeCaster
 
         if (!value.Type.IsInteger && !targetType.IsInteger && value.Type.Type == targetType.Type)
             return value;
-
-        return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
+       return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
             DiagnosticKind.TYPE);
     }
 

@@ -1,11 +1,11 @@
-class Yea{
-    unsafe func mey(){
-    }
-}
-unsafe func test(){
+
+func editRef(ref mut var:i32){
+    var = 12;
 }
 func main() {
     unsafe{
-        printf("%d", 1);
+        mut var = 0;
+        editRef(ref var);
+        printf("%d", var);
     }
 }

@@ -92,4 +92,24 @@ public class AstEmitTests
         using var doc = JsonDocument.Parse(json);
         Assert.That(json, Does.Contain("\"isPoison\": true"));
     }
+
+    [Test]
+    public void ToJson_FunctionWithParams_SerializesAstParamNodes()
+    {
+        const string code = """
+            public func add(a: int, mut b: float) -> int {
+                return a;
+            }
+            """;
+
+        AstModule module = Parse(code);
+        string json = module.ToJson();
+
+        using var doc = JsonDocument.Parse(json);
+        Assert.That(json, Does.Contain("\"type\": \"AstFunctionDecl\""));
+        Assert.That(json, Does.Contain("\"type\": \"AstParam\""));
+        Assert.That(json, Does.Contain("\"token\": \"a\""));
+        Assert.That(json, Does.Contain("\"token\": \"b\""));
+        Assert.That(json, Does.Contain("\"token\": \"mut\""));
+    }
 }

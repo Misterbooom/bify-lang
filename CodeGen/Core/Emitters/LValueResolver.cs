@@ -102,7 +102,14 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
                 throw new InvalidOperationException("symbol pointer cant be null");
             }
             BifyDebug.Log($"Symbol ponter: {symbol.Pointer}" );
-            lvalue = new LValue(symbol.Pointer, symbol.Type, symbol.IsConstant, symbol.IsWeak);
+            BifyType type = symbol.Type;
+            LLVMValueRef pointer = symbol.Pointer;
+            if (symbol.Type is RefType refType)
+            {
+                pointer = _ctx.Builder.BuildLoad2(refType.Type, pointer, "loaded_ref");
+                type = refType.InnerType;
+            }
+            lvalue = new LValue(pointer, type, symbol.IsConstant, symbol.IsWeak);
             return true;
         }
 

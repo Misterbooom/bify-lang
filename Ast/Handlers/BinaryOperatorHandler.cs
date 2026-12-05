@@ -115,13 +115,14 @@ namespace BifyLang.Ast.Handlers
                 TokenType.IDENTIFIER or TokenType.CONST => new IdentifierHandler(Builder).ParseIdentifier(token, true),
                 TokenType.NUMBER => NodeConverter.TokenToNode(token, Builder),
                 TokenType.LPAREN => ParseParenthesizedExpression(),
-                TokenType.SUB or TokenType.MUL or TokenType.INCREMENT or TokenType.DECREMENT or TokenType.NOT =>
+                TokenType.SUB or TokenType.MUL or TokenType.INCREMENT or TokenType.DECREMENT or TokenType.NOT
+                    or TokenType.REF =>
                     HandleUnaryOperator(token),
                 TokenType.LBRACKET => new ArrayHandler(Builder).GetArrayNode(token),
                 TokenType.STRING or TokenType.CHAR => NodeConverter.TokenToNode(token, Builder),
                 TokenType.NEW => new NewHandler(Builder).ParseNewExpression(token),
                 _ => Builder.Fail<AstNode>(
-                    $"Unexpected token '{token.Value}'.",
+                    $"Unexpected primary token '{token.Value}'.",
                     DiagnosticKind.SYNTAX,
                     token
                 )
@@ -152,10 +153,11 @@ namespace BifyLang.Ast.Handlers
                 Token next = Builder.Peek();
                 if (next.Type == TokenType.LPAREN)
                 {
-                    List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(Builder.GetConditionTokens(), TokenType.COMMA);
+                    List<List<Token>> splitedTokens =
+                        TokensFormatter.SplitTokensByType(Builder.GetConditionTokens(), TokenType.COMMA);
                     bool isPoison = false;
                     var args = BuildArguments(splitedTokens, ref isPoison);
-                    expr = new AstCall(next, expr, args){IsPoison = isPoison};
+                    expr = new AstCall(next, expr, args) { IsPoison = isPoison };
                 }
                 else if (next.Type == TokenType.LBRACKET)
                 {

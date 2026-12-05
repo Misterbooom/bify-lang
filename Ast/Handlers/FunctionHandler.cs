@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BifyLang.Ast.Validators;
 using BifyLang.Exceptions;
 using BifyLang.Lexer;
+using BifyLang.Parser;
 
 namespace BifyLang.Ast.Handlers
 {
@@ -84,9 +85,18 @@ namespace BifyLang.Ast.Handlers
                 int beforeCount = Builder.Diagnostics.Diagnostics.Count;
                 try
                 {
-                    List<Token> paramTokens = NormalizeParameterTokens(group);
-                    AstBuilder b = new(paramTokens, Builder.Diagnostics, Builder.FilePath, true);
-                    AstVarDecl parametersNode = b.BuildNode() as AstVarDecl;
+                    AstVarDecl parametersNode;
+                    try
+                    {
+                        List<Token> paramTokens = NormalizeParameterTokens(group);
+                        BifyDebug.Log($"Group tokens: {paramTokens.TokensToString()}");
+                        AstBuilder b = new(paramTokens, Builder.Diagnostics, Builder.FilePath, true);
+                        parametersNode = b.BuildNode() as AstVarDecl;
+                    }
+                    catch (BifyCompilationException)
+                    {
+                        parametersNode = null;
+                    }
 
                     if (parametersNode == null)
                     {
@@ -142,6 +152,20 @@ namespace BifyLang.Ast.Handlers
 
             bool hasDeclKeyword = group.Exists(t => t.Type is TokenType.VAL or TokenType.MUT);
             bool hasColon = group.Exists(t => t.Type == TokenType.COLON);
+            bool hasRef = group.Exists(t => t.Type == TokenType.REF);
+
+            if (hasRef && !hasDeclKeyword)
+            {
+                Token first = group[0];
+                Token valToken = new(TokenType.VAL, "val")
+                {
+                    Line = first.Line,
+                    Column = first.Column,
+                };
+                List<Token> normalized = [first, valToken, .. group[1..]];
+                return normalized;
+            }
+
             if (!hasDeclKeyword && hasColon)
             {
                 Token first = group[0];
@@ -154,6 +178,7 @@ namespace BifyLang.Ast.Handlers
                 normalized.AddRange(group);
                 return normalized;
             }
+
 
             return group;
         }

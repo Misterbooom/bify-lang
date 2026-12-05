@@ -7,6 +7,7 @@ namespace BifyLang.Lexer
         public static readonly Dictionary<string, TokenType> MultiCharTokens = new()
         {
             { "if", TokenType.IF },
+            {"ref", TokenType.REF},
             { "else", TokenType.ELSE },
             { "while", TokenType.WHILE },
             { "for", TokenType.FOR },
