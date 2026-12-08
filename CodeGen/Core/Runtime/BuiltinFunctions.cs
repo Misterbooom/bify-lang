@@ -10,7 +10,7 @@ public static class BuiltinFunctions
     public static void DeclarePrintf(CodeGenContext ctx)
     {
         var intType = BifyType.CreateI32(ctx);
-        var charPtrType = BifyType.CreatePointer(BifyType.CreateI8(ctx).Type, ctx);
+        var charPtrType = BifyType.CreatePointer(BifyType.CreateI8(ctx), ctx);
 
         var fnType = LLVMTypeRef.CreateFunction(
             intType.Type,
@@ -38,7 +38,7 @@ public static class BuiltinFunctions
 
     public static (LLVMValueRef Func, LLVMTypeRef Type) GetOrDeclareStrcmp(CodeGenContext ctx)
     {
-        var charPtrType = BifyType.CreatePointer(BifyType.CreateI8(ctx).Type, ctx).Type;
+        var charPtrType = BifyType.CreatePointer(BifyType.CreateI8(ctx), ctx).Type;
         var fnType = LLVMTypeRef.CreateFunction(BifyType.CreateI32(ctx).Type, [charPtrType, charPtrType], IsVarArg: false);
         var func = ctx.Module.GetNamedFunction("strcmp");
         if (func.Handle == IntPtr.Zero)

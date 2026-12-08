@@ -54,10 +54,15 @@ public class FunctionPathChecker
             AstWhile astWhile => CheckLoop(astWhile.ConditionNode, astWhile.BlockNode, allowNullCondition: false),
             AstFor astFor => CheckLoop(astFor.ConditionNode, astFor.BlockNode, allowNullCondition: true),
             AstSwitch astSwitch => CheckSwitch(astSwitch),
+            AstUnsafe astUnsafe => CheckUnsafe(astUnsafe),
             _ => false
         };
     }
 
+    private bool CheckUnsafe(AstUnsafe astUnsafe)
+    {
+        return Check(astUnsafe.BodyNode);
+    }
     private bool CheckReturn(AstReturn astReturn)
     {
         bool hasArgs = astReturn.ArgumentsNode != null;

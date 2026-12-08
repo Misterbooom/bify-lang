@@ -108,11 +108,15 @@ public class BifyType
             ctx.Context.DoubleType);
     }
 
-    public static BifyType CreatePointer(LLVMTypeRef pointerType, CodeGenContext ctx)
+    public static PointerType CreatePointer(BifyType innerType, CodeGenContext ctx)
     {
-        return new BifyType("pointer", LLVMTypeRef.CreatePointer(pointerType, 0));
+        return new PointerType($"{innerType.Name}*",LLVMTypeRef.CreatePointer(innerType.Type, 0), innerType);
     }
 
+    public static BifyType CreateRawPointer(CodeGenContext ctx)
+    {
+        return new RawPointerType(CreateVoid(ctx), LLVMTypeRef.CreatePointer(ctx.Context.VoidType, 0));
+    }
     public override int GetHashCode() =>
         Name.GetHashCode();
 

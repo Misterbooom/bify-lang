@@ -53,10 +53,10 @@ public partial class ArcAndCodeGenTests
 
         AssertInOrder(
             fn,
-            "@__bify_gc_retainStrong(ptr %d2",
+            "@__bify_gc_retainStrong(ptr %load_d2",
             "%old_val = load ptr, ptr %d",
             "@__bify_gc_releaseStrong(ptr %old_val)",
-            "store ptr %d2"
+            "store ptr %load_d2"
         );
     }
 

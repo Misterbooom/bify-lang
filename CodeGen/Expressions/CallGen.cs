@@ -26,6 +26,7 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
         var args = ResolveArgs(call, fn);
         var raw = args.Select(a => a.Value.Value).ToArray();
+        CheckUnsafe(fn, call.CallableName);
         var res = _ctx.Builder.BuildCall2(fn.Type, target.Value, raw);
         return new TypedValue(res, fn.ReturnType);
     }
@@ -80,7 +81,7 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             callee = ResolveMethodCallee(type, thisPtr!.Value, method);
             raw = [thisPtr.Value, .. args.Select(a => a.Value.Value)];
         }
-
+        CheckUnsafe(method.Signature, call.CallableName);
         var res = _ctx.Builder.BuildCall2(method.Signature.Type, callee, raw);
         return new TypedValue(res, method.Signature.ReturnType);
     }
@@ -98,10 +99,18 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
         var args = ResolveArgs(call, fn);
         var raw = args.Select(a => a.Value.Value).ToArray();
+        CheckUnsafe(fn,call.CallableName);
         var res = _ctx.Builder.BuildCall2(fn.Type, sym.Pointer, raw);
         return new TypedValue(res, fn.ReturnType);
     }
 
+    private void CheckUnsafe(CallableType fn, AstNode fallbackNode)
+    {
+        if (!_ctx.CurrentScope.IsUnsafe && fn.IsUnsafe)
+        {
+            _ctx.Fail("unsafe method/function requires unsafe context", DiagnosticKind.TYPE, fallbackNode);
+        }
+    }
     private (LLVMValueRef? ThisPtr, ICompositeType? Type, ModuleType? moduleType) ResolveReceiver(AstNode node, AstCall call)
     {
         if (new LValueResolver(_ctx).TryResolveLValue(node, out var lval))

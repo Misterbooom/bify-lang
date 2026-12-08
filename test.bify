@@ -1,11 +1,14 @@
+        class Helper {
+            public unsafe func offset(p: i32*) -> i32* {
+                return p + 1;
+            }
+        }
 
-func editRef(ref mut var:i32){
-    var = 12;
-}
-func main() {
-    unsafe{
-        mut var = 0;
-        editRef(ref var);
-        printf("%d", var);
-    }
-}
+        func main() {
+            val arr: i32[] = [1, 2, 3];
+            val h: Helper = new Helper();
+            unsafe {
+                val q: i32* = h.offset(arr.raw);
+            }
+        }
+                        

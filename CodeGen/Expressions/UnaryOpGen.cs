@@ -24,6 +24,11 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             return HandleRef(op);
         }
+
+        if (op.Token.Type is TokenType.POINTER)
+        {
+            return HandleDereference(op);
+        }
         if (isStatement)
         {
             return Fail<TypedValue>("invalid statement", DiagnosticKind.SYNTAX, op);
@@ -40,11 +45,11 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
         };
     }
 
-    private (LLVMValueRef Pointer, BifyType Type) ResolveTarget(AstUnaryOperator op)
+    private (LLVMValueRef Pointer, BifyType Type) ResolveTarget(AstUnaryOperator op, bool checkConstant = true)
     {
         LValue lvalue = new LValueResolver(_ctx).ResolveLValue(op.Operand);
 
-        if (lvalue.IsConstant)
+        if (lvalue.IsConstant && checkConstant)
             return Fail<(LLVMValueRef, BifyType)>($"Cannot mutate constant field", DiagnosticKind.TYPE, op);
 
         return (lvalue.Pointer, lvalue.Type );
@@ -76,6 +81,37 @@ public class UnaryOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
         return new TypedValue(op.IsPrefix ? next : curr, type);
     }
 
+    private TypedValue HandleDereference(AstUnaryOperator op)
+    {
+        if (!_ctx.CurrentScope.IsUnsafe)
+        {
+            return Fail<TypedValue>($"dereference require unsafe context", DiagnosticKind.TYPE, op.Operand);
+        }
+        BifyType type;
+        LLVMValueRef pointer;
+        if (new LValueResolver(_ctx).TryResolveLValue(op.Operand, out var lvalue))
+        {
+            type = lvalue.Type;
+            pointer = _ctx.Builder.BuildLoad2(type.Type, lvalue.Pointer, "load_ptr");
+        }
+        else
+        {
+            var ptr = new ExpressionDispatcher(_ctx).EmitExpression(op.Operand);
+            type = ptr.Type;
+            pointer = ptr.Value;
+        }
+        if (type is not PointerType ptrType)
+        {
+            return Fail<TypedValue>($"cannot dereference non-pointer type '{type.Name}'", DiagnosticKind.TYPE, op.Operand);
+        }
+
+        if (type is RawPointerType)
+        {
+            return Fail<TypedValue>($"cannot dereference raw ptr", DiagnosticKind.TYPE, op.Operand);
+        }
+        _ctx.RuntimePanic.EmitNullCheck(pointer, op.Operand);
+        return new TypedValue(_ctx.Builder.BuildLoad2(ptrType.InnerType.Type, pointer, "dereference"), ptrType.InnerType);
+    }
     private TypedValue HandleRef(AstUnaryOperator op)
     {
         LValue lValue =  new LValueResolver(_ctx).ResolveLValue(op.Operand);

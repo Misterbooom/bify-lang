@@ -25,27 +25,27 @@ public class LiteralGen
     public static TypedValue EmitFloat(CodeGenContext ctx, AstFloat node)
     {
         BifyType type = BifyType.CreateFloat(ctx);
-        
+
         return new TypedValue(LLVMValueRef.CreateConstReal(type.Type, Convert.ToDouble(node.Value)), type);
     }
 
     public static TypedValue EmitBool(CodeGenContext ctx, AstBoolean node)
     {
         BifyType type = BifyType.CreateBool(ctx);
-        
+
         return new TypedValue(LLVMValueRef.CreateConstInt(type.Type, (bool)node.Value ? 1UL : 0UL, false), type);
     }
 
     public static TypedValue EmitNull(CodeGenContext ctx, AstNull node)
     {
         BifyType type = BifyType.CreateNull(ctx);
-        
+
         return new TypedValue(LLVMValueRef.CreateConstPointerNull(type.Type), type);
     }
 
     public static TypedValue EmitString(CodeGenContext ctx, AstString node)
     {
-        BifyType type = BifyType.CreateString(ctx);
+        BifyType type = BifyType.CreatePointer(BifyType.CreateI8(ctx), ctx);
         string text = (string)node.Value;
         var constStr = ctx.Context.GetConstString(text.AsSpan(), false);
         var globalVar = ctx.Module.AddGlobal(constStr.TypeOf, ".str");

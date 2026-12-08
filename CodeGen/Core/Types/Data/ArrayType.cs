@@ -82,7 +82,7 @@ public static class ArrayHelper
     public static ArrayType GetOrCreateArrayType(CodeGenContext ctx, BifyType itemType)
     {
         string elemName = itemType is ICompositeType comp ? comp.FullName : itemType.Name;
-        string arrayName = $"{elemName}_arr";
+        string arrayName = $"{elemName}[]";
 
         if (ctx.TypeRegistry.TryGetType(arrayName, out var existing) && existing is ArrayType existingArr)
             return existingArr;
@@ -104,8 +104,7 @@ public static class ArrayHelper
 
     public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
     {
-        var lenCapType = BifyType.CreateU64(ctx);
-        var rawType = new RawPointerType();
+        var lenCapType = BifyType.CreateU64(ctx);        var rawType = BifyType.CreatePointer(arrayType.ItemType, ctx);
         arrayType.Fields["len"] = new ClassField(
             name: "len",
             type: lenCapType,

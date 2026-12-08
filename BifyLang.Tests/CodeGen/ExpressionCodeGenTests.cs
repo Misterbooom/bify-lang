@@ -89,7 +89,7 @@ public class ExpressionCodeGenTests : BifyTestBase
 
         TypedValue result = dispatcher.EmitExpression(node);
 
-        Assert.That(result.Type.Name, Is.EqualTo("string"));
+        Assert.That(result.Type.Name, Is.EqualTo("i8*"));
         Assert.That(result.Type.Type.Kind, Is.EqualTo(LLVMTypeKind.LLVMPointerTypeKind));
         Assert.That(result.Value.Handle, Is.Not.EqualTo(IntPtr.Zero));
     }

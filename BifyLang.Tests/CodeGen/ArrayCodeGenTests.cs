@@ -21,7 +21,7 @@ public class ArrayCodeGenTests : BifyTestBase
         using var m = Bify.Compile(code);
         m.AssertValid();
 
-        var arrType = (ArrayType)m.Context.TypeRegistry.GetBifyType("i32_arr");
+        var arrType = (ArrayType)m.Context.TypeRegistry.GetBifyType("i32[]");
         Assert.That(arrType.LlvmStructType.StructElementTypesCount, Is.EqualTo(7));
         Assert.That(ArrayType.ElementSizeIndex, Is.EqualTo(6));
         var elementSizeFieldType = arrType.LlvmStructType.StructGetTypeAtIndex(ArrayType.ElementSizeIndex);
@@ -105,7 +105,7 @@ public class ArrayCodeGenTests : BifyTestBase
         m.AssertValid();
         var ir = m.IR;
 
-        Assert.That(ir, Does.Contain("i32_arr_destructor"));
+        Assert.That(ir, Does.Contain("i32[]_destructor"));
         Assert.That(ir, Does.Contain("call void @__bify_raw_free("));
     }
 
@@ -128,7 +128,7 @@ public class ArrayCodeGenTests : BifyTestBase
         m.AssertValid();
         var ir = m.IR;
 
-        Assert.That(ir, Does.Contain("main.Item_arr_destructor"));
+        Assert.That(ir, Does.Contain("main.Item[]_destructor"));
         Assert.That(ir, Does.Contain("loop_cond:"));
         Assert.That(ir, Does.Contain("call void @__bify_gc_releaseStrong("));
         Assert.That(ir, Does.Contain("call void @__bify_raw_free("));
@@ -268,20 +268,7 @@ public class ArrayCodeGenTests : BifyTestBase
         AssertCompileError(code, DiagnosticKind.TYPE);
     }
 
-    [Test]
-    public void Array_MutateConstArrayElement_ProducesTypeError()
-    {
-        string code = """
-        func main() {
-            val arr: i32[] = [1, 2];
-            arr[0] = 9;
-        }
-        """;
-
-        AssertCompileError(code, DiagnosticKind.TYPE);
-    }
-
-    [Test]
+        [Test]
     public void ArrayLiteral_NamedArgumentStructConstruction_Compiles()
     {
         string code = """

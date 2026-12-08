@@ -22,7 +22,6 @@ public readonly record struct LValue(
 
 public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
 {
-
     public bool TryResolveLValue(AstNode node, out LValue lvalue)
     {
         lvalue = default;
@@ -31,7 +30,6 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             AstIdentifier id => TryResolveIdentifier(id, out lvalue),
             AstMemberAccess memberAccess => TryResolveMemberAccess(memberAccess, strict: false, out lvalue),
             _ => false
-
         };
     }
 
@@ -48,19 +46,19 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
 
         if (node is AstIndexOperator indexOperator)
         {
-            TryResolveArrayElement(indexOperator, strict:true, out var lvalue);
+            TryResolveIndexOperator(indexOperator, strict: true, out var lvalue);
             return lvalue;
         }
 
         return Fail<LValue>($"cannot assign to '{node.Token.Value}'", DiagnosticKind.TYPE, node);
     }
 
-    private bool TryResolveArrayElement(AstIndexOperator indexOperator, bool strict, out LValue lvalue)
+    private bool TryResolveIndexOperator(AstIndexOperator indexOperator, bool strict, out LValue lvalue)
     {
         lvalue = default;
         LValue targetValue;
         if (strict)
-           targetValue = ResolveLValue(indexOperator.TargetNode);
+            targetValue = ResolveLValue(indexOperator.TargetNode);
         else
         {
             if (!TryResolveLValue(indexOperator.TargetNode, out targetValue))
@@ -68,23 +66,58 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
                 return false;
             }
         }
-        if (targetValue.Type is not ArrayType arrType)
+
+
+        var pointer = _ctx.Builder.BuildLoad2(targetValue.Type.Type, targetValue.Pointer,
+            $"loaded_{targetValue.Type.Name}");
+        _ctx.RuntimePanic.EmitNullCheck(pointer, indexOperator.TargetNode);
+        var indexValue = TypeCaster.ImplicitCast(_ctx,
+            new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode, BifyType.CreateU64(_ctx)),
+            BifyType.CreateU64(_ctx));
+        if (targetValue.Type is PointerType pointerType)
         {
-            return Fail<bool>($"index operator '[]' requires an array not '{targetValue.Type.Name}'", DiagnosticKind.TYPE, indexOperator);
+            if (strict && !_ctx.CurrentScope.IsUnsafe)
+            {
+                return Fail<bool>("pointer operations require unsafe context", DiagnosticKind.TYPE,
+                    indexOperator.TargetNode);
+            }
+
+
+            var ptr = _ctx.Builder.BuildGEP2(pointerType.InnerType.Type, pointer, [indexValue.Value],
+                "ptr_offset".AsSpan());
+
+            lvalue = new LValue(ptr, pointerType.InnerType, false, false);
+            return true;
         }
 
-        var arrPointer = _ctx.Builder.BuildLoad2(arrType.Type, targetValue.Pointer, "loaded_arr");
-        var indexValue = TypeCaster.ImplicitCast(_ctx, new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode, BifyType.CreateU64(_ctx)), BifyType.CreateU64(_ctx));
-        var index64 = _ctx.Builder.BuildSExt(indexValue.Value, _ctx.Context.Int64Type, "idx64");
-        var lengthValue = arrType.LoadLen(_ctx, arrPointer);
-        var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, index64, lengthValue);
-        _ctx.RuntimePanic.EmitPanicIf(condition, "array index out of bounds.", indexOperator.IndexNode, "out_of_bounds", "in_bounds");
-        var loadedData = arrType.LoadData(_ctx, arrPointer);
-        var gep = _ctx.Builder.BuildInBoundsGEP2(arrType.ItemType.Type, loadedData, [index64]);
+        if (targetValue.Type is not ArrayType arrType)
+        {
+            if (strict)
+                return Fail<bool>($"index operator '[]' requires an array not '{targetValue.Type.Name}'",
+                    DiagnosticKind.TYPE, indexOperator);
+            else
+                return false;
+        }
 
-        lvalue = new LValue(gep, arrType.ItemType, targetValue.IsConstant, false);
+
+        var element = ResolveArrayElement(arrType, pointer, indexValue.Value, indexOperator.IndexNode);
+        lvalue = new LValue(element, arrType.ItemType, false, false);
         return true;
     }
+
+    public LLVMValueRef ResolveArrayElement(ArrayType arrType, LLVMValueRef arrPointer, LLVMValueRef index,
+        AstNode fallbackNode)
+    {
+        var index64 = _ctx.Builder.BuildSExt(index, _ctx.Context.Int64Type, "idx64");
+        var lengthValue = arrType.LoadLen(_ctx, arrPointer);
+        var condition = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, index64, lengthValue);
+        _ctx.RuntimePanic.EmitPanicIf(condition, "array index out of bounds.", fallbackNode, "out_of_bounds",
+            "in_bounds");
+        var loadedData = arrType.LoadData(_ctx, arrPointer);
+        var gep = _ctx.Builder.BuildInBoundsGEP2(arrType.ItemType.Type, loadedData, [index64]);
+        return gep;
+    }
+
     private bool TryResolveIdentifier(AstIdentifier id, out LValue lvalue)
     {
         lvalue = default;
@@ -101,7 +134,8 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             {
                 throw new InvalidOperationException("symbol pointer cant be null");
             }
-            BifyDebug.Log($"Symbol ponter: {symbol.Pointer}" );
+
+            BifyDebug.Log($"Symbol ponter: {symbol.Pointer}");
             BifyType type = symbol.Type;
             LLVMValueRef pointer = symbol.Pointer;
             if (symbol.Type is RefType refType)
@@ -109,6 +143,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
                 pointer = _ctx.Builder.BuildLoad2(refType.Type, pointer, "loaded_ref");
                 type = refType.InnerType;
             }
+
             lvalue = new LValue(pointer, type, symbol.IsConstant, symbol.IsWeak);
             return true;
         }
@@ -152,7 +187,8 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             return false;
         }
 
-        if (memberAccess.Left is AstIdentifier classId && TypeResolver.TryResolve(classId, _ctx, out var type)  && type is not ClassType classType )
+        if (memberAccess.Left is AstIdentifier classId && TypeResolver.TryResolve(classId, _ctx, out var type) &&
+            type is not ClassType classType)
         {
             if (strict)
                 Fail($"cannot assign to  member '{memberAccess.Right.Token.Value}'", DiagnosticKind.TYPE, memberAccess);
@@ -189,6 +225,7 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
                 return true;
             }
         }
+
         if (leftLValue.Type is not ICompositeType compositeType)
         {
             if (strict)
@@ -222,8 +259,10 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
                 return true;
             }
 
-            return Fail<bool>($"cannot find static field '{memberName}' in class '{wpt.Type.Name}'",DiagnosticKind.ATTRIBUTE, memberAccess.Left);
+            return Fail<bool>($"cannot find static field '{memberName}' in class '{wpt.Type.Name}'",
+                DiagnosticKind.ATTRIBUTE, memberAccess.Left);
         }
+
         if (leftVal.Type is not (ReferenceType refType and ICompositeType refComposite))
             return Fail<bool>($"type '{leftVal.Type.Name}' has no members", DiagnosticKind.TYPE,
                 memberAccess);

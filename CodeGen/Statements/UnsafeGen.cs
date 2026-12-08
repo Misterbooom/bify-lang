@@ -7,9 +7,9 @@ public class UnsafeGen(CodeGenContext ctx) : CodeGenBase(ctx)
 {
     public void EmitUnsafe(AstUnsafe unsafeNode)
     {
-        _ctx.CurrentScope.IsUnsafe = true;
         using (_ctx.EnterScope())
         {
+            _ctx.CurrentScope.IsUnsafe = true;
             new StatementDispatcher(_ctx).EmitBlock((AstBlock)unsafeNode.BodyNode);
         }
     }

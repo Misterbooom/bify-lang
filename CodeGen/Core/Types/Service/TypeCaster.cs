@@ -16,10 +16,12 @@ public static class TypeCaster
         {
             return fromStruct.FullName == toStruct.FullName;
         }
+
         if (from is RefType fromRef && to is RefType toRef)
         {
             return fromRef.InnerType.Name == toRef.InnerType.Name;
         }
+
         if (from.Name == to.Name)
             return true;
 
@@ -43,6 +45,22 @@ public static class TypeCaster
 
         if (from.Name == "null" && to.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return true;
+         if (from is PointerType ptr && to is PointerType tgtPtr)
+            {
+                if (ptr.InnerType is ICompositeType composite && tgtPtr.InnerType is ICompositeType targetComposite)
+                {
+                    return composite.FullName == targetComposite.FullName;
+                }
+                else if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
+                {
+                    return true;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
 
         if (from.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind && to.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return true;
@@ -74,12 +92,15 @@ public static class TypeCaster
             return ctx.Fail<TypedValue>($"cannot convert '{valClass.Name}' to '{tgtClass.Name}'",
                 DiagnosticKind.TYPE);
         }
+
         if (value.Type is RefType fromRef && targetType is RefType toRef && fromRef.Name == toRef.Name)
         {
             if (fromRef.IsConst && !toRef.IsConst)
             {
-                return ctx.Fail<TypedValue>($"cannot convert const reference to mutable reference.", DiagnosticKind.TYPE);
+                return ctx.Fail<TypedValue>($"cannot convert const reference to mutable reference.",
+                    DiagnosticKind.TYPE);
             }
+
             return value;
         }
 
@@ -92,6 +113,26 @@ public static class TypeCaster
                 DiagnosticKind.TYPE);
         }
 
+        if (value.Type is PointerType ptr && targetType is PointerType tgtPtr)
+        {
+            if (ptr.InnerType is ICompositeType composite && tgtPtr.InnerType is ICompositeType targetComposite)
+            {
+                if (composite.FullName == targetComposite.FullName)
+                    return value;
+                else
+
+                    return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
+            else if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
+            {
+                return value;
+            }
+            else
+            {
+                return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
+        }
+
         if (value.Type.Name == targetType.Name)
             return value;
 
@@ -100,7 +141,7 @@ public static class TypeCaster
 
         if (!value.Type.IsInteger && !targetType.IsInteger && value.Type.Type == targetType.Type)
             return value;
-       return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
+        return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
             DiagnosticKind.TYPE);
     }
 
