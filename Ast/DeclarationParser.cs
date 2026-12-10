@@ -157,7 +157,7 @@ internal class DeclarationParser(AstBuilder builder)
             }
 
             BifyDebug.Log("TypeTokens: " + typeTokens.TokensToString());
-            typeNode = ParseTypeTokens(typeTokens, colonTok, "Expected type after ':'.");
+            typeNode = ParseTypeTokens(_builder, typeTokens, colonTok, "Expected type after ':'.");
         }
         endIndex = i;
         bodyStartIndex = -1;
@@ -214,18 +214,18 @@ internal class DeclarationParser(AstBuilder builder)
                 typeTokens.Add(tokens[i++]);
             }
 
-            typeNode = ParseTypeTokens(typeTokens, arrowTok, $"Expected return type after '{arrowTok.Value}'.");
+            typeNode = ParseTypeTokens(_builder, typeTokens, arrowTok, $"Expected return type after '{arrowTok.Value}'.");
         }
 
         bodyStartIndex = i;
         return typeNode;
     }
 
-    private AstNode ParseTypeTokens(List<Token> typeTokens, Token anchorToken, string emptyMessage)
+    public static AstNode ParseTypeTokens(AstBuilder builder,List<Token> typeTokens, Token anchorToken, string emptyMessage)
     {
         if (typeTokens.Count == 0)
         {
-            _builder.Error(emptyMessage, DiagnosticKind.SYNTAX, anchorToken);
+            builder.Error(emptyMessage, DiagnosticKind.SYNTAX, anchorToken);
             return new AstPoison(anchorToken);
         }
 
@@ -238,14 +238,14 @@ internal class DeclarationParser(AstBuilder builder)
 
         if (suffixStart == 0)
         {
-            _builder.Error("Invalid type annotation.", DiagnosticKind.TYPE, typeTokens[0]);
+            builder.Error("Invalid type annotation.", DiagnosticKind.TYPE, typeTokens[0]);
             return new AstPoison(typeTokens[0]);
         }
 
-        AstNode? typeNode = _builder.ParseTokens(typeTokens[..suffixStart]);
+        AstNode? typeNode = builder.ParseTokens(typeTokens[..suffixStart]);
         if (typeNode == null)
         {
-            _builder.Error("Invalid type annotation.", DiagnosticKind.TYPE, typeTokens[0]);
+            builder.Error("Invalid type annotation.", DiagnosticKind.TYPE, typeTokens[0]);
             return new AstPoison(typeTokens[0]);
         }
 
@@ -264,18 +264,18 @@ internal class DeclarationParser(AstBuilder builder)
                 int closeIdx = FindClosing(typeTokens, idx, TokenType.LBRACKET, TokenType.RBRACKET);
                 if (closeIdx < 0)
                 {
-                    _builder.Error("Expected ']' in array type.", DiagnosticKind.SYNTAX, tok);
+                    builder.Error("Expected ']' in array type.", DiagnosticKind.SYNTAX, tok);
                     return new AstPoison(tok);
                 }
 
                 List<Token> innerTokens = typeTokens[(idx + 1)..closeIdx];
-                AstNode? indexNode = innerTokens.Count > 0 ? _builder.ParseTokens(innerTokens) : null;
+                AstNode? indexNode = innerTokens.Count > 0 ? builder.ParseTokens(innerTokens) : null;
                 typeNode = new AstIndexOperator(indexNode, typeNode);
                 idx = closeIdx + 1;
             }
             else
             {
-                _builder.Error($"Unexpected token '{tok.Value}' in type annotation.", DiagnosticKind.TYPE, tok);
+                builder.Error($"Unexpected token '{tok.Value}' in type annotation.", DiagnosticKind.TYPE, tok);
                 return new AstPoison(tok);
             }
         }

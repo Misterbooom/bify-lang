@@ -1,14 +1,67 @@
-        class Helper {
-            public unsafe func offset(p: i32*) -> i32* {
-                return p + 1;
+  class Leaf {
+            public constructor() {}
+        }
+
+        abstract class Shape {
+            public abstract func area() -> i32;
+        }
+
+        class Circle : Shape {
+            public mut radius: i32 = 1;
+            public constructor() {}
+            public override func area() -> i32 {
+                return radius * radius;
             }
         }
 
-        func main() {
-            val arr: i32[] = [1, 2, 3];
-            val h: Helper = new Helper();
-            unsafe {
-                val q: i32* = h.offset(arr.raw);
+        final class Square : Shape {
+            public mut side: i32 = 2;
+            public constructor() {}
+            public override func area() -> i32 {
+                return side * side;
             }
         }
-                        
+
+        class Base {
+            public mut tag: i32 = 1;
+            public constructor() {}
+            public virtual func kind() -> i32 {
+                return 0;
+            }
+        }
+
+        class Derived : Base {
+            public mut extra: i32 = 42;
+            public constructor() {}
+            public override func kind() -> i32 {
+                return 1;
+            }
+        }
+
+        class Sibling : Base {
+            public constructor() {}
+            public override func kind() -> i32 {
+                return 2;
+            }
+        }
+
+        static class StaticHelper {
+            public static func ping() -> i32 {
+                return 1;
+            }
+        }
+
+        struct Vec2 {
+            mut x: i32;
+            mut y: i32;
+        }
+
+        struct Vec3 {
+            mut x: i32;
+            mut y: i32;
+            mut z: i32;
+        }
+        func main(){
+            val base:Shape = new Square();
+            printf("is circle?:%d", base is Circle) 
+        }

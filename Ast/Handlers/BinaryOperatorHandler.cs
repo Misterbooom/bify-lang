@@ -45,6 +45,13 @@ namespace BifyLang.Ast.Handlers
 
             int precedence = AstConfig.Precedence[token.Type];
             Builder.TokenIndex++;
+            if (token.Type is TokenType.AS or TokenType.IS)
+            {
+                Builder.CurrentNode = ParseTypeOperations(left, token);
+                return;
+            }
+
+
 
             AstNode right = ParseRight(precedence);
             if (_isUnary)
@@ -80,6 +87,13 @@ namespace BifyLang.Ast.Handlers
                 if (!AstConfig.Precedence.TryGetValue(next.Type, out int prec) || prec < minPrecedence)
                     break;
                 Token op = Builder.NextToken();
+                if (op.Type is TokenType.AS or TokenType.IS)
+                {
+                    BifyDebug.Log("Handling AS");
+                    left =ParseTypeOperations(left, op);
+                    return left;
+                }
+
                 AstNode right = ParseRight(prec + 1);
                 left = new AstBinaryOp(op, left, right);
             }
@@ -92,7 +106,37 @@ namespace BifyLang.Ast.Handlers
             return false;
         }
 
+        public AstNode ParseTypeOperations(AstNode left, Token anchorToken)
+        {
+            List<Token> typeTokens = [];
+            while (!Builder.IsAtEnd())
+            {
+                if (Builder.Tokens[Builder.TokenIndex].Type is TokenType.IDENTIFIER
+                    or TokenType.DOT
+                    or TokenType.MUL
+                    or TokenType.LBRACKET
+                    or TokenType.RBRACKET)
+                {
+                    typeTokens.Add(Builder.Tokens[Builder.TokenIndex++]);
+                }
+                else
+                {
+                    break;
+                }
+            }
 
+            AstNode typeNode = DeclarationParser.ParseTypeTokens(Builder, typeTokens, anchorToken, "'as' require type");
+            return anchorToken.Type == TokenType.AS ? new AstCast(anchorToken, typeNode, left): new AstIs(anchorToken, typeNode, left);
+        }
+        private AstNode ParseParenthesizedExpression()
+        {
+            Builder.TokenIndex--;
+            List<Token> innerTokens = Builder.GetConditionTokens();
+            AstNode node = Builder.ParseTokens(innerTokens);
+            Builder.TokenIndex++;
+
+            return node;
+        }
         public AstNode ParsePrimary(bool handlePostfix = true)
         {
             if (Builder.IsAtEnd())
@@ -114,12 +158,12 @@ namespace BifyLang.Ast.Handlers
             {
                 TokenType.IDENTIFIER or TokenType.CONST => new IdentifierHandler(Builder).ParseIdentifier(token, true),
                 TokenType.NUMBER => NodeConverter.TokenToNode(token, Builder),
-                TokenType.LPAREN => ParseParenthesizedExpression(),
                 TokenType.SUB or TokenType.MUL or TokenType.INCREMENT or TokenType.DECREMENT or TokenType.NOT
                     or TokenType.REF =>
                     HandleUnaryOperator(token),
                 TokenType.LBRACKET => new ArrayHandler(Builder).GetArrayNode(token),
                 TokenType.STRING or TokenType.CHAR => NodeConverter.TokenToNode(token, Builder),
+                TokenType.LPAREN => ParseParenthesizedExpression(),
                 TokenType.NEW => new NewHandler(Builder).ParseNewExpression(token),
                 _ => Builder.Fail<AstNode>(
                     $"Unexpected primary token '{token.Value}'.",
@@ -315,25 +359,5 @@ namespace BifyLang.Ast.Handlers
 
             return new AstUnaryOperator(opToken, operand, true);
         }
-
-        private AstNode ParseParenthesizedExpression()
-        {
-            Builder.TokenIndex--;
-            List<Token> innerTokens = Builder.GetConditionTokens();
-            AstNode node = Builder.ParseTokens(innerTokens);
-            Builder.TokenIndex++;
-            if (node?.Token.Type == TokenType.POINTER || node is AstIdentifier || IsQualifiedTypeNode(node))
-            {
-                AstNode valueNode = ParsePrimary();
-                AstCast castNode = new(node.Token, node, valueNode);
-                return castNode;
-            }
-
-            return node;
-        }
-
-        private static bool IsQualifiedTypeNode(AstNode node) =>
-            node is AstMemberAccess { Right: AstIdentifier } ma &&
-            (ma.Left is AstIdentifier || IsQualifiedTypeNode(ma.Left));
     }
 }

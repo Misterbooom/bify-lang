@@ -43,11 +43,10 @@ public class LiteralGen
         return new TypedValue(LLVMValueRef.CreateConstPointerNull(type.Type), type);
     }
 
-    public static TypedValue EmitString(CodeGenContext ctx, AstString node)
+    public static TypedValue EmitString(CodeGenContext ctx, string value)
     {
         BifyType type = BifyType.CreatePointer(BifyType.CreateI8(ctx), ctx);
-        string text = (string)node.Value;
-        var constStr = ctx.Context.GetConstString(text.AsSpan(), false);
+        var constStr = ctx.Context.GetConstString(value.AsSpan(), false);
         var globalVar = ctx.Module.AddGlobal(constStr.TypeOf, ".str");
         globalVar.Initializer = constStr;
         unsafe

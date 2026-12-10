@@ -7,6 +7,7 @@ using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Module;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Validators;
+using BifyLang.CodeGen.Expressions;
 using BifyLang.Exceptions;
 using LLVMSharp.Interop;
 
@@ -15,13 +16,22 @@ namespace BifyLang.CodeGen.Core.Class;
 public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 {
     private readonly List<(ClassType? Type, ClassInfo Info)> _built = [];
-
+    private LLVMTypeRef _structType;
     public  override void Declare(ModuleInfo[] modules)
     {
         var dependency = new ClassDependencyResolver(_ctx);
         var classes = dependency.Resolve(modules.Select(i => i.ModuleNode));
         _built.Clear();
+        _structType = _ctx.Context.CreateNamedStruct("TypeInfo");
+        var ptrType = LLVMTypeRef.CreatePointer(_ctx.Context.Int8Type, 0);
+        var elementTypes = new List<LLVMTypeRef>
+        {
+            ptrType,
+            _ctx.Context.Int32Type,
+            _ctx.Context.Int32Type
+        };
 
+        _structType.StructSetBody(elementTypes.ToArray(), false);
         foreach (var info in classes)
         {
             var ownerCtx = _ctx.ModulesMap[info.ModuleName].ModuleContext;
@@ -106,10 +116,26 @@ public class ClassLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
         ProcessFields(info, classType);
         ProcessMethods(info, classType);
         FinalizeStructBody(classType);
+        if (!classType.Flags.HasFlag(TypeFlags.STATIC))
+        {
+            LLVMValueRef globalType = CreateGlobalType(classType);
+            VTableBuilder.Build(classType.VTable, _ctx, type.Name, globalType);
+            classType.VTableGlobal = classType.VTable.GlobalValue;
+        }
 
-        VTableBuilder.Build(classType.VTable, _ctx, type.Name);
-        classType.VTableGlobal = classType.VTable.GlobalValue;
+    }
 
+    private LLVMValueRef CreateGlobalType(ClassType classType)
+    {
+
+        var typeName = LiteralGen.EmitString(_ctx, classType.FullName).Value;
+        var minId = LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, (ulong)classType.MinType);
+        var maxId = LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, (ulong)classType.MaxType);
+        var global = _ctx.Module.AddGlobal(_structType, classType.FullName + ".Type");
+        global.IsGlobalConstant = true;
+        global.Linkage = LLVMLinkage.LLVMInternalLinkage;
+        global.Initializer = LLVMValueRef.CreateConstNamedStruct(_structType, [typeName, minId, maxId]);
+        return global;
 
     }
 

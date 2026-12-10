@@ -394,6 +394,13 @@ public class AstCast(Token token, AstNode typeNode, AstNode valueNode) : AstNode
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
         [("Type: ", TypeNode), ("Value: ", ValueNode)];
+}public class AstIs(Token token, AstNode typeNode, AstNode valueNode) : AstNode(token)
+{
+    public readonly AstNode TypeNode = typeNode;
+    public readonly AstNode ValueNode = valueNode;
+
+    protected override IEnumerable<(string, AstNode)> GetChildren() =>
+        [("Type: ", TypeNode), ("Value: ", ValueNode)];
 }
 
 public class AstNew(Token token, AstNode valueNode, AstNode[] arguments) : AstNode(token)

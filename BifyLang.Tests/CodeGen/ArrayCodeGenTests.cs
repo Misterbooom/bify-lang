@@ -340,9 +340,9 @@ public class ArrayCodeGenTests : BifyTestBase
             val d: i64 = c + 5;
             val u: u8 = 250;
             val u2: u32 = u;
-            val gt: bool = u2 > (u32)100;
-            val narrowed: i8 = (i8)d;
-            printf("%d,%u,%d,%d\n", (i32)d, u2, (i32)gt, (i32)narrowed);
+            val gt: bool = u2 > (100 as u32);
+            val narrowed: i8 = d as i8;
+            printf("%d,%u,%d,%d\n", d as i32, u2, gt as i32, narrowed as i32);
         }
         """;
 

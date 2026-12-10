@@ -3,8 +3,11 @@ using System.Collections.Generic;
 namespace BifyLang.Lexer
 {
     public enum TokenType
+
     {
+        IS,
         NEW,
+        AS,
         REF,
         CONSTRUCTOR,
         DESTRUCTOR,

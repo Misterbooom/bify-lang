@@ -22,7 +22,7 @@ public class ClassDestructorTests : BifyTestBase
         m.AssertValid();
 
         var item = (ClassType)m.Context.TypeRegistry.GetBifyType("main.Item");
-        Assert.That(item.VTable.Slots.Count, Is.EqualTo(1));
+        Assert.That(item.VTable.Slots.Count, Is.EqualTo(2));
         Assert.That(item.VTable.Slots[0].MethodName, Is.EqualTo("destructor"));
         Assert.That(item.VTable.Slots[0].Method.DeclaringType.Name, Is.EqualTo("Item"));
         Assert.That(item.Methods["destructor"].VTableIndex, Is.EqualTo(0));
@@ -43,7 +43,7 @@ public class ClassDestructorTests : BifyTestBase
         m.AssertValid();
 
         var res = (ClassType)m.Context.TypeRegistry.GetBifyType("main.Resource");
-        Assert.That(res.VTable.Slots.Count, Is.EqualTo(1));
+        Assert.That(res.VTable.Slots.Count, Is.EqualTo(2));
         Assert.That(res.VTable.Slots[0].MethodName, Is.EqualTo("destructor"));
         Assert.That(res.VTable.Slots[0].Method.DeclaringType.Name, Is.EqualTo("Resource"));
         Assert.That(res.Methods["destructor"].VTableIndex, Is.EqualTo(0));
@@ -90,15 +90,15 @@ public class ClassDestructorTests : BifyTestBase
         m.AssertValid();
 
         var svc = (ClassType)m.Context.TypeRegistry.GetBifyType("main.Service");
-        Assert.That(svc.VTable.Slots.Count, Is.EqualTo(3));
+        Assert.That(svc.VTable.Slots.Count, Is.EqualTo(4));
         Assert.That(svc.VTable.Slots[0].MethodName, Is.EqualTo("destructor"));
         Assert.That(svc.Methods["destructor"].VTableIndex, Is.EqualTo(0));
 
-        Assert.That(svc.VTable.Slots[1].MethodName, Is.EqualTo("start"));
-        Assert.That(svc.Methods["start"].VTableIndex, Is.EqualTo(1));
+        Assert.That(svc.VTable.Slots[2].MethodName, Is.EqualTo("start"));
+        Assert.That(svc.Methods["start"].VTableIndex, Is.EqualTo(2));
 
-        Assert.That(svc.VTable.Slots[2].MethodName, Is.EqualTo("stop"));
-        Assert.That(svc.Methods["stop"].VTableIndex, Is.EqualTo(2));
+        Assert.That(svc.VTable.Slots[3].MethodName, Is.EqualTo("stop"));
+        Assert.That(svc.Methods["stop"].VTableIndex, Is.EqualTo(3));
     }
 
     [Test]

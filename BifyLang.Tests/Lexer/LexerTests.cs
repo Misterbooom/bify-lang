@@ -32,6 +32,20 @@ public class LexerTests : BifyTestBase
     }
 
     [Test]
+    public void Lexer_TokenizesAsAndIsOperators()
+    {
+        string code = "a as Foo; b is Bar; asFloat isReady base this";
+        var tokens = Bify.Lex(code);
+
+        Assert.That(tokens.Any(t => t.Type == TokenType.AS && t.Value == "as"), Is.True);
+        Assert.That(tokens.Any(t => t.Type == TokenType.IS && t.Value == "is"), Is.True);
+        Assert.That(tokens.Any(t => t.Type == TokenType.IDENTIFIER && t.Value == "asFloat"), Is.True);
+        Assert.That(tokens.Any(t => t.Type == TokenType.IDENTIFIER && t.Value == "isReady"), Is.True);
+        Assert.That(tokens.Any(t => t.Type == TokenType.IDENTIFIER && t.Value == "base"), Is.True);
+        Assert.That(tokens.Any(t => t.Type == TokenType.IDENTIFIER && t.Value == "this"), Is.True);
+    }
+
+    [Test]
     public void Lexer_TokenizesRustLikeDeclarationTokens()
     {
         string code = "func main()->int { val a: int = 1; mut b: int = 2; }";

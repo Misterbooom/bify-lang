@@ -72,7 +72,7 @@ public static class VTableBuilder
                 node);
         }
     }
-    public static void Build(VTable vTable,CodeGenContext ctx, string className)
+    public static void Build(VTable vTable,CodeGenContext ctx, string className, LLVMValueRef typePtr)
     {
         var ptrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
         int count = vTable.Slots.Count;
@@ -83,9 +83,11 @@ public static class VTableBuilder
         if (count > 0)
         {
             var fnPtrs = new LLVMValueRef[count];
+            fnPtrs[1] = typePtr;
             for (int i = 0; i < count; i++)
             {
                 var slot = vTable.Slots[i];
+                if (slot == null) continue;
                 var fn = slot.Method.FunctionValue;
                 if (fn.Handle == IntPtr.Zero)
                 {
@@ -96,6 +98,7 @@ public static class VTableBuilder
                         fn = ctx.Module.AddFunction(symbol, slot.Method.Signature.Type);
                     }
                 }
+
                 fnPtrs[i] = fn;
             }
             vtableGlobal.Initializer = LLVMValueRef.CreateConstArray(ptrType, fnPtrs);

@@ -87,14 +87,14 @@ public static class ArrayHelper
         if (ctx.TypeRegistry.TryGetType(arrayName, out var existing) && existing is ArrayType existingArr)
             return existingArr;
 
-        var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);
-        var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
+        var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);  var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
         var arrayType = new ArrayType(arrayName, pointerType, structType, itemType);
         ctx.TypeRegistry.Register(arrayName, arrayType);
 
         VTable vTable = new VTable();
         VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(ctx, arrayType));
-        VTableBuilder.Build(vTable, ctx, arrayType.Name);
+        var ptrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
+        VTableBuilder.Build(vTable, ctx, arrayType.Name, LLVMValueRef.CreateConstPointerNull(ptrType));
         arrayType.VTable = vTable;
 
         RegisterFields(ctx, arrayType);

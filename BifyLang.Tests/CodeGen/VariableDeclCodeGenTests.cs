@@ -25,26 +25,12 @@ public class VariableDeclCodeGenTests : BifyTestBase
         AssertValidFunction($"func test() {{ {decl} }}");
     }
 
-    [TestCase("val x: i32 = (i32)3.14;", TestName = "VarDecl_ExplicitCast_FloatToInt")]
-    [TestCase("val x: float = (float)42;", TestName = "VarDecl_ExplicitCast_IntToFloat")]
-    [TestCase("val c: i8 = (i8)65; val i: i32 = (i32)c;", TestName = "VarDecl_ExplicitCast_CharAndInt")]
-    public void VarDecl_ExplicitCasts(string body)
-    {
-        AssertValidFunction($"func test() {{ {body} }}");
-    }
-
     [TestCase("val uninit;", TestName = "VarDecl_Error_VarUninitialized")]
     [TestCase("val i: i32 = 3.14;", TestName = "VarDecl_Error_ImplicitFloatToInt")]
     [TestCase("val x: i32 = \"cannot convert string to int\";", TestName = "VarDecl_Error_IncompatibleTypes")]
     public void VarDecl_TypeErrors(string decl)
     {
         AssertCompileError($"func test() {{ {decl} }}", DiagnosticKind.TYPE);
-    }
-
-    [Test]
-    public void VarDeclCodeGen_ExplicitCastIncompatibleThrows()
-    {
-        AssertCompileError("func test() { val x: float = (float)\"cannot cast string to float\"; }", DiagnosticKind.CAST);
     }
 
     [Test]

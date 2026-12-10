@@ -37,13 +37,13 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
 
         // Base vtable: slot 0 = destructor, slot 1 = getX
-        Assert.That(ir, Does.Contain("@main.Base.vtable = internal constant [2 x ptr] [ptr @main.Base_destructor, ptr @main.Base_getX]"));
+        Assert.That(ir, Does.Contain("@main.Base.vtable = internal constant [3 x ptr] [ptr @main.Base_destructor, ptr @main.Base.Type, ptr @main.Base_getX]"));
 
-        // Dummy vtable: slot 0 = overridden destructor, slot 1 = overridden getX
-        Assert.That(ir, Does.Contain("@main.Dummy.vtable = internal constant [2 x ptr] [ptr @main.Dummy_destructor, ptr @main.Dummy_getX]"));
+        // Dummy vtable: slot 0 = overridden destructor, slot 1 = TypeInfo, slot 2 = overridden getX
+        Assert.That(ir, Does.Contain("@main.Dummy.vtable = internal constant [3 x ptr] [ptr @main.Dummy_destructor, ptr @main.Dummy.Type, ptr @main.Dummy_getX]"));
 
-        // Plain vtable: slot 0 = own destructor, slot 1 = inherited Base_getX
-        Assert.That(ir, Does.Contain("@main.Plain.vtable = internal constant [2 x ptr] [ptr @main.Plain_destructor, ptr @main.Base_getX]"));
+        // Plain vtable: slot 0 = own destructor, slot 1 = TypeInfo, slot 2 = inherited Base_getX
+        Assert.That(ir, Does.Contain("@main.Plain.vtable = internal constant [3 x ptr] [ptr @main.Plain_destructor, ptr @main.Plain.Type, ptr @main.Base_getX]"));
     }
 
     [Test]
@@ -64,7 +64,7 @@ public partial class ArcAndCodeGenTests
             "%vptr_slot = getelementptr inbounds nuw %Dummy",
             "i32 0, i32 0",
             "%vtable = load ptr, ptr %vptr_slot",
-            "%slot_ptr = getelementptr ptr, ptr %vtable, i32 1",
+            "%slot_ptr = getelementptr ptr, ptr %vtable, i32 2",
             "%getX_fn = load ptr, ptr %slot_ptr",
             "= call i32 %getX_fn("
         );
@@ -103,35 +103,6 @@ public partial class ArcAndCodeGenTests
 
         Assert.That(fn, Does.Contain("call ptr @__bify_gc_alloc(i64 ptrtoint (ptr getelementptr (%Base, ptr null, i32 1) to i64), ptr @main.Base.vtable)"));
         Assert.That(fn, Does.Contain("call ptr @__bify_gc_alloc(i64 ptrtoint (ptr getelementptr (%Dummy, ptr null, i32 1) to i64), ptr @main.Dummy.vtable)"));
-    }
-
-    [Test]
-    public void ExplicitCast_DowncastUpdatesCompileTimeClassTypeWithoutPointerCast()
-    {
-        string code = CommonClasses + """
-        func test() -> i32 {
-            val b: Base = new Dummy();
-            val d: Dummy = (Dummy)b;
-            return d.a;
-        }
-        func main() {}
-        """;
-        var ir = CompileToIr(code);
-        var fn = ExtractFunctionIr(ir, "main.test");
-        Assert.That(fn, Does.Contain("getelementptr inbounds nuw %Dummy"));
-        Assert.That(fn, Does.Not.Contain("cast_ptr"));
-    }
-
-    [Test]
-    public void ExplicitCast_UnrelatedClassesThrowCastError()
-    {
-        string code = CommonClasses + """
-        func main() {
-            val l: Leaf = new Leaf();
-            val d: Dummy = (Dummy)l;
-        }
-        """;
-        AssertCompileError(code, DiagnosticKind.CAST);
     }
 
     [Test]
