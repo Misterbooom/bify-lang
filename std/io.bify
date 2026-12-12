@@ -1,0 +1,4 @@
+extern func printf(format:i8*, ...);
+func print(){
+    
+}

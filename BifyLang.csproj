@@ -27,9 +27,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Remove="BifyLang.Tests\**" />
-    <None Remove="BifyLang.Tests\**" />
-    <EmbeddedResource Remove="BifyLang.Tests\**" />
+    <Compile Remove="BifyLang.Tests\**;tools\**" />
+    <None Remove="BifyLang.Tests\**;tools\**" />
+    <EmbeddedResource Remove="BifyLang.Tests\**;tools\**" />
   </ItemGroup>
 
   <PropertyGroup>

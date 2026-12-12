@@ -1,0 +1,36 @@
+{
+  "name": "bify-lang",
+  "displayName": "BifyLang",
+  "description": "Syntax highlighting and language configuration for BifyLang (.bify)",
+  "version": "0.1.0",
+  "publisher": "bifylang",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "bify",
+        "aliases": [
+          "BifyLang",
+          "Bify",
+          "bify"
+        ],
+        "extensions": [
+          ".bify"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "bify",
+        "scopeName": "source.bify",
+        "path": "./Syntaxes/bify.tmLanguage.json"
+      }
+    ]
+  }
+}
