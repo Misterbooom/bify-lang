@@ -45,6 +45,7 @@ namespace BifyLang.Lexer
             { "is", TokenType.IS },
             { "func", TokenType.FUNCTION },
             { "->", TokenType.ARROW },
+            { "...", TokenType.VARIADIC},
             { "struct", TokenType.STRUCT }
         };
 

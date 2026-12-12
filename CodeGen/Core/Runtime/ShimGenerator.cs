@@ -38,7 +38,7 @@ public class ShimGenerator(CodeGenContext ctx) : CodeGenBase(ctx)
     private readonly Dictionary<string, CallableType> _functions = new();
     private readonly StringBuilder _sb = new();
 
-    public (LLVMValueRef, CallableType) AddFunction(CallableType function)
+    public (LLVMValueRef, CallableType) AddFunction(CallableType function, bool isVariadic)
     {
         var hasStruct = function.ReturnType is StructType;
         if (function.ReturnType is ReferenceType)
@@ -91,7 +91,7 @@ public class ShimGenerator(CodeGenContext ctx) : CodeGenBase(ctx)
            var funcType = LLVMTypeRef.CreateFunction(
                 retType.Type,
                 funcParams.Select(i => i.Type.Type).ToArray(),
-                false);
+                isVariadic);
 
             string shimName = $"__bify_shim_{function.Name}";
             var existingShim = _ctx.Module.GetNamedFunction(shimName);
@@ -112,10 +112,18 @@ public class ShimGenerator(CodeGenContext ctx) : CodeGenBase(ctx)
         }
         else
         {
+            var funcType = LLVMTypeRef.CreateFunction(
+                function.ReturnType.Type,
+                function.ParametersType.Select(i => i.Type.Type).ToArray(),
+                isVariadic);
+
             var existingFn = _ctx.Module.GetNamedFunction(function.Name);
             funcValue = existingFn.Handle != System.IntPtr.Zero
                 ? existingFn
                 : _ctx.Module.AddFunction(function.Name, function.Type);
+            return (funcValue,
+                new CallableType(function.Name, function.FullName, function.ParametersType, function.ReturnType,
+                    funcType, function.IsUnsafe, function.IsExtern, function.IsMethod));
         }
 
         return (funcValue, function);

@@ -242,7 +242,7 @@ public class AstUnaryOperator(Token token, AstNode value, bool isPrefix = false)
     protected override IEnumerable<(string, AstNode)> GetChildren() => [("Value: ", Operand)];
 }
 
-public class AstFunctionDecl(Token token, AstNode typeNode, AstIdentifier functionNameNode, AstNode argumentsNode, AstBlock blockNode, AstFlag flagNode)
+public class AstFunctionDecl(Token token, AstNode typeNode, AstIdentifier functionNameNode, AstNode argumentsNode, AstBlock blockNode, AstFlag flagNode, bool isVariadic)
     : AstNode(token)
 {
     public readonly AstNode ArgumentsNode = argumentsNode;
@@ -250,6 +250,7 @@ public class AstFunctionDecl(Token token, AstNode typeNode, AstIdentifier functi
     public readonly AstBlock BlockNode = blockNode;
     public readonly AstNode TypeNode = typeNode;
     public readonly AstFlag FlagNode = flagNode;
+    public readonly bool IsVariadic = isVariadic;
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
         [("Type: ", TypeNode), ("Name: ", FunctionNameNode), ("Arguments: ", ArgumentsNode), ("Block: ", BlockNode), ("Flags", FlagNode)];

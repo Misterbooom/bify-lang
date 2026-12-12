@@ -1,22 +1,11 @@
-        struct Point {
-            mut x: i32;
-            mut y: i32;
-        };
-        struct BigStruct{
-            mut a:i32;
-            mut b:i32;
-            mut c:i32;
-            mut d:i32;
-        }
-        extern func point_sum(p: Point) -> i32;
-
-        func buildPoint(a: i32, b: i32) -> Point {
-            return new Point(x: a, y: b);
-        }
-
+        extern func scanf(format:i8*, ...) ;
         func main() -> i32 {
             unsafe {
-                printf("%d", point_sum(buildPoint(19, 23)));
+                val a:i32;
+                val b:i32;
+                scanf("%d %d", ref a, ref b);
+                
+                printf("Sum: %d", a +  b);
             }
             return 0;
         }

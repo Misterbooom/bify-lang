@@ -57,10 +57,15 @@ public class FunctionGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 isExtern);
         if (callableType.IsExtern)
         {
-            ( functionValue, callableType ) = _ctx.ShimGenerator.AddFunction(callableType);
+
+            ( functionValue, callableType ) = _ctx.ShimGenerator.AddFunction(callableType, functionDecl.IsVariadic);
         }
         else
         {
+            if (functionDecl.IsVariadic)
+            {
+                Fail("variadic args only works in extern functions", DiagnosticKind.TYPE, functionDecl.ArgumentsNode);
+            }
             functionValue = _ctx.Module.AddFunction(mangledName, functionType);
         }
 

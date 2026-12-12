@@ -6,6 +6,7 @@ namespace BifyLang.Lexer
 
     {
         IS,
+        VARIADIC,
         NEW,
         AS,
         REF,
