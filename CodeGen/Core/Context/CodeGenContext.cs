@@ -154,7 +154,7 @@ public class CodeGenContext : IDisposable
     {
         var previous = ModuleContext;
         ModuleContext = newModuleContext;
-        // BuiltinFunctions.DeclarePrintf(this);
+        BuiltinFunctions.DeclarePrintf(this);
 
         return new ModuleExitHandle(this, previous);
     }

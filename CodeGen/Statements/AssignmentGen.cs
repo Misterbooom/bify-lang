@@ -21,7 +21,7 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
         if (lValue.IsConstant)
             Fail("cannot assign to constant", DiagnosticKind.TYPE, assignmentOp);
 
-        TypedValue value = new ExpressionDispatcher(_ctx).EmitExpression(assignmentOp.ValueNode);
+        TypedValue value = new ExpressionDispatcher(_ctx).EmitExpression(assignmentOp.ValueNode, lValue.Type);
 
         TokenType? binOp = assignmentOp.Token.Type switch
         {

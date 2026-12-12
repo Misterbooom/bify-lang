@@ -1,7 +1,9 @@
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #define ARRAY_SLOT_PTR(array, index)                                                               \
     ((void *)((uint8_t *)(array)->data + (index) * (array)->element_size))
@@ -34,6 +36,28 @@ typedef struct {
 
 static StackFrame stack[STACK_SIZE];
 static int top = -1;
+
+static int64_t gc_live_objects = 0;
+static int64_t gc_live_blocks = 0;
+
+int64_t gc_getLiveObjects(void) { return gc_live_objects; }
+
+int64_t gc_getLiveBlocks(void) { return gc_live_blocks; }
+
+__attribute__((destructor)) static void __bify_leak_check_destructor(void) {
+    const char *env = getenv("BIFY_LEAK_CHECK");
+    if (env == NULL || strcmp(env, "1") != 0) {
+        return;
+    }
+
+    if (gc_live_objects != 0 || gc_live_blocks != 0) {
+        fprintf(stderr,
+                "ARC memory leak detected: live_objects=%" PRId64 ", live_blocks=%" PRId64 "\n",
+                gc_live_objects, gc_live_blocks);
+        fflush(NULL);
+        _exit(99);
+    }
+}
 
 void __bify_writeLine(int space, const char *file, int targetLine) {
     char res[256] = "";
@@ -75,8 +99,8 @@ void __bify_pushFrame(int line, const char *file) {
     if (top >= STACK_SIZE - 1) {
         printf("\x1B[31mStackOverflow: Recursion depth exceeded!\x1B[0m\n");
         __bify_printStackTrace();
-        fflush(stdout);
-        exit(1);
+        fflush(NULL);
+        _exit(1);
     }
 
     StackFrame stackFrame;
@@ -94,8 +118,8 @@ void __bify_popFrame() {
 
 void __bify_panic(const char *message, int line) {
     fprintf(stderr, "\x1B[31mPanic at line %d: %s\x1B[0m\n", line, message);
-    fflush(stderr);
-    exit(1);
+    fflush(NULL);
+    _exit(1);
 }
 
 void *__bify_gc_alloc(size_t size, void *vtable) {
@@ -107,6 +131,8 @@ void *__bify_gc_alloc(size_t size, void *vtable) {
     ref->vtable = (void **)vtable;
     ref->strong_count = 1;
     ref->weak_count = 1;
+    gc_live_objects++;
+    gc_live_blocks++;
 
     return ref;
 }
@@ -141,6 +167,7 @@ void __bify_gc_releaseWeak(void *ptr) {
 
     ref->weak_count--;
     if (ref->weak_count == 0) {
+        gc_live_blocks--;
         free(ref);
     }
 }
@@ -156,6 +183,7 @@ void __bify_gc_releaseStrong(void *ptr) {
 
     ref->strong_count--;
     if (ref->strong_count == 0) {
+        gc_live_objects--;
         if (ref->vtable != NULL && ref->vtable[0] != NULL) {
             DestructorFunc dtor = (DestructorFunc)ref->vtable[0];
             dtor(ref);
@@ -178,14 +206,24 @@ void *__bify_gc_upgradeWeak(void *ptr) {
     return ref;
 }
 void *__bify_raw_alloc(size_t size) {
+    if (size == 0) {
+        return NULL;
+    }
     void *ptr = malloc(size);
     if (ptr == NULL) {
         __bify_panic("Out of memory during __bify_raw_alloc", __LINE__);
     }
+    gc_live_blocks++;
     return ptr;
 }
 
-void __bify_raw_free(void *ptr) { free(ptr); }
+void __bify_raw_free(void *ptr) {
+    if (ptr == NULL) {
+        return;
+    }
+    gc_live_blocks--;
+    free(ptr);
+}
 void __bify_array_grow(ArrayReference *array) {
     if (array->len < array->cap) {
         return;
@@ -201,10 +239,15 @@ void __bify_array_grow(ArrayReference *array) {
         __bify_panic("array allocation overflow", __LINE__);
     }
 
+    int wasNull = (array->data == NULL);
     void *newData = realloc(array->data, newCap * array->element_size);
 
     if (newData == NULL) {
         __bify_panic("out of memory during __bify_array_grow", __LINE__);
+    }
+
+    if (wasNull) {
+        gc_live_blocks++;
     }
 
     array->data = newData;

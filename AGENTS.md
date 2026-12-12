@@ -32,7 +32,8 @@ Target **LLVM 20+ / 23+ with Opaque Pointers (`ptr`)**:
   - **Static Fields (`field.IsStatic`):** Emitted as internal LLVM globals (`NameMangler.GenerateStaticFieldName`) with `Index = -1`. Never mark `IsGlobalConstant = true` (`__init_statics` stores to them at runtime). Exclude static fields from `StructSetBody`, `ClassBuilder.InitFields`, and `EmitDestructorFieldCleanups`.
 - **VTable & Method Dispatch:**
   - **VTable Slot `0`:** Always `destructor` (`DestructorSynthesizer.DestructorName`), invoked by `runtime.c` when `strong_count == 0`; releases own reference fields and chains to parent `destructor` (skipped on `static class`).
-  - **Virtual / Override (`method.VTableIndex >= 0`):** Load `vptr` at struct slot `0` -> `BuildGEP2` slot `VTableIndex` -> load fn `ptr` -> indirect `BuildCall2`.
+  - **VTable Slot `1`:** `TypeInfo` pointer (`{ ptr name, i32 minType, i32 maxType }`, DFS subtype interval used by O(1) `is` / `as` checks; `null` on `ArrayType`). Virtual methods occupy slots `2..N`.
+  - **Virtual / Override (`method.VTableIndex >= 2`):** Load `vptr` at struct slot `0` -> `BuildGEP2` slot `VTableIndex` -> load fn `ptr` -> indirect `BuildCall2`.
   - **Non-Virtual Instance (`method.VTableIndex == -1`):** Direct `BuildCall2` to `NameMangler.GenerateMethodName` with `this` (`ptr`) at arg `0`.
   - **Static Method (`method.IsStatic`):** Direct `BuildCall2` to `method.FunctionValue` with **no** `this` parameter (`VTableIndex == -1`).
 - **BasicBlock & Alloca Hygiene:** Never emit into a terminated block (`BranchIfUnterminated` / `IsTerminated()`). Allocate local variables in the entry block via `_ctx.BuildEntryAlloca(type, name)`.
@@ -65,7 +66,7 @@ Target **LLVM 20+ / 23+ with Opaque Pointers (`ptr`)**:
 - **Red Test Rule:** When writing tests, if a test fails due to a compiler bug outside your task scope, **keep the failing test as-is and report it**—never delete or weaken assertions to force green tests. Fixing syntax/API mistakes in your own test code is fine.
 
 ## 7. KNOWN GAPS & TRAPS (UPDATE WHEN FIXED)
-- **Unlowered Constructs:** `unsafe { ... }` (`AstUnsafe`) and raw pointers (`T*`) exist in Lexer/AST/`TypeRegistry` but are **not lowered** in `CodeGen`.
+- **Opaque `ptr` Dereference:** Typed pointers (`T*`), pointer arithmetic, `ref` parameters, `extern` C FFI (with auto-generated struct ABI shims in `ShimGenerator`), and `unsafe { ... }` blocks are lowered; dereferencing or indexing an untyped opaque `ptr` directly without casting (`p as T*`) is rejected by design.
 - **Parameter Allocas:** `FunctionBodyEmitter.BindParameters` emits parameter allocas directly at entry via `BuildAlloca` (and skips `BuildRetainStrong` on param `0` only when `isMethod && i == 0 && !isStatic`). All other locals must use `_ctx.BuildEntryAlloca` with `_ctx.FunctionEntry` set.
-- **Test Harness Entry Wrapper:** `Bify.Compile(code)` runs `ctx.GenerateModule` without emitting the `main` wrapper; `NativeRunner.Run` explicitly calls `BifyCompiler.EmitEntryPoint` so `__init_statics()` and `__cleanup_statics()` execute in E2E tests.
+- **Test Harness Entry Wrapper & Leak Check:** `Bify.Compile(code)` runs `ctx.GenerateModule` without emitting the `main` wrapper; `NativeRunner.Run` explicitly calls `BifyCompiler.EmitEntryPoint` (so `__init_statics()` and `__cleanup_statics()` execute) and runs binaries with `BIFY_LEAK_CHECK=1` by default (exits with code `99` on ARC/buffer leak).
 - **Mixed `ClassType.Fields` Dictionary:** `ClassType.Fields` stores **both** instance fields (`Index >= 3`) and static fields (`IsStatic == true`, `Index == -1`, `GlobalValue != default`). Any pass iterating `Fields` for instance layout, constructor init, or destructor cleanup must filter `!field.IsStatic`.

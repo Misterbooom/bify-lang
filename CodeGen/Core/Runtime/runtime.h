@@ -33,6 +33,8 @@ void __bify_gc_retainWeak(void *ptr);
 void __bify_gc_releaseWeak(void *ptr);
 void __bify_gc_releaseStrong(void *ptr);
 void *__bify_gc_upgradeWeak(void *ptr);
+int64_t gc_getLiveObjects(void);
+int64_t gc_getLiveBlocks(void);
 void __bify_printStackTrace();
 void* __bify_raw_alloc(size_t size);
 void __bify_raw_free(void* ptr);
