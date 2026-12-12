@@ -32,6 +32,7 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
         var entry = function.AppendBasicBlock("entry");
         if (isDestructor)
             dtorCleanup = function.AppendBasicBlock("dtorCleanup");
+
         _ctx.Builder.PositionAtEnd(entry);
         _ctx.FunctionEntry = entry;
         _ctx.FunctionReturnType = returnType;

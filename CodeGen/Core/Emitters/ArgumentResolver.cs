@@ -18,19 +18,23 @@ public static class ArgumentResolver
         IReadOnlyList<ParameterInfo> parameters,
         AstNode callSite,
         string targetLabel,
-        bool isVarArg = false)
+        bool isVarArg = false, bool isStructReturn = false, bool isExtern = false)
     {
+        IReadOnlyList<ParameterInfo> effectiveParameters = isStructReturn && parameters.Count > 0
+            ? parameters.Skip(1).ToArray()
+            : parameters;
+
         ValidateArgCount(
             ctx,
-            parameters.Count,
+            effectiveParameters.Count,
             argNodes.Length,
-            parameters.Count(i => i.Value != null),
+            effectiveParameters.Count(i => i.Value != null),
             isVarArg,
             callSite,
             targetLabel);
 
-        var rawArgs = BuildRawArguments(ctx, argNodes, parameters);
-        return BindArguments(ctx, rawArgs, parameters, callSite);
+        var rawArgs = BuildRawArguments(ctx, argNodes, effectiveParameters, isExtern);
+        return BindArguments(ctx, rawArgs, effectiveParameters, callSite, isExtern);
     }
 
     private static void ValidateArgCount(
@@ -55,11 +59,13 @@ public static class ArgumentResolver
                     ? $"{expected}"
                     : $"{minRequired} to {expected}";
 
-            ctx.Fail($"expected {expectedText} argument(s) for {targetLabel.ToLowerInvariant()}, found {provided}", DiagnosticKind.TYPE, callSite);
+            ctx.Fail($"expected {expectedText} argument(s) for {targetLabel.ToLowerInvariant()}, found {provided}",
+                DiagnosticKind.TYPE, callSite);
         }
     }
 
-    private static List<(ArgumentInfo Info, AstNode Node)> BuildRawArguments(CodeGenContext ctx, AstNode[] argNodes, IEnumerable<ParameterInfo> parameters)
+    private static List<(ArgumentInfo Info, AstNode Node)> BuildRawArguments(CodeGenContext ctx, AstNode[] argNodes,
+        IEnumerable<ParameterInfo> parameters, bool isExtern)
     {
         var dispatcher = new ExpressionDispatcher(ctx);
         var result = new List<(ArgumentInfo, AstNode)>(argNodes.Length);
@@ -69,12 +75,14 @@ public static class ArgumentResolver
             AstNode node = argNodes[i];
             if (node is AstNamedArg namedArg)
             {
-                var val = EmitValue(ctx, dispatcher, namedArg.Value, parameters.FirstOrDefault(i => i.Name == namedArg.Name.Token.Value)?.Type);
+                var val = EmitValue(ctx, dispatcher, namedArg.Value,
+                    parameters.FirstOrDefault(i => i.Name == namedArg.Name.Token.Value)?.Type, isExtern);
+
                 result.Add((new ArgumentInfo(namedArg.Name.Token.Value, val, isPositional: false), node));
                 continue;
             }
 
-            var posVal = EmitValue(ctx, dispatcher, node,parameters.ElementAtOrDefault(i)?.Type );
+            var posVal = EmitValue(ctx, dispatcher, node, parameters.ElementAtOrDefault(i)?.Type, isExtern);
             result.Add((new ArgumentInfo(string.Empty, posVal, isPositional: true, Position: i), node));
         }
 
@@ -85,7 +93,7 @@ public static class ArgumentResolver
         CodeGenContext ctx,
         List<(ArgumentInfo Info, AstNode Node)> rawArgs,
         IReadOnlyList<ParameterInfo> parameters,
-        AstNode callSite)
+        AstNode callSite, bool isExtern)
     {
         var bound = new ArgumentInfo?[parameters.Count];
         var varArgs = new List<ArgumentInfo>();
@@ -119,7 +127,7 @@ public static class ArgumentResolver
             bound[index] = CastArgument(ctx, arg, parameters[index], node);
         }
 
-        return CollectBoundArguments(ctx, bound, varArgs, parameters, callSite);
+        return CollectBoundArguments(ctx, bound, varArgs, parameters, callSite, isExtern);
     }
 
     private static ArgumentInfo[] CollectBoundArguments(
@@ -127,7 +135,7 @@ public static class ArgumentResolver
         ArgumentInfo?[] bound,
         List<ArgumentInfo> varArgs,
         IReadOnlyList<ParameterInfo> parameters,
-        AstNode callSite)
+        AstNode callSite, bool isExtern)
     {
         var dispatcher = new ExpressionDispatcher(ctx);
         var result = new ArgumentInfo[parameters.Count + varArgs.Count];
@@ -143,7 +151,7 @@ public static class ArgumentResolver
                     continue;
                 }
 
-                var defaultVal = EmitValue(ctx, dispatcher, parameters[i].Value, parameters[i].Type);
+                var defaultVal = EmitValue(ctx, dispatcher, parameters[i].Value, parameters[i].Type, isExtern);
                 var defaultArg = new ArgumentInfo(parameters[i].Name, defaultVal, isPositional: false, Position: i);
                 arg = CastArgument(ctx, defaultArg, parameters[i], parameters[i].Value);
             }
@@ -157,9 +165,29 @@ public static class ArgumentResolver
         return result;
     }
 
-    private static TypedValue EmitValue(CodeGenContext ctx, ExpressionDispatcher dispatcher, AstNode expr, BifyType expectedType )
+    private static TypedValue EmitValue(CodeGenContext ctx, ExpressionDispatcher dispatcher, AstNode expr,
+        BifyType expectedType, bool isExtern)
     {
+        bool expectStructAsPtr = expectedType is PointerType ptrType && ptrType.InnerType is StructType && isExtern;
+        if (expectStructAsPtr)
+        {
+            LValueResolver lValueResolver = new LValueResolver(ctx);
+            if (lValueResolver.TryResolveLValue(expr, out var lvalue))
+            {
+                return new TypedValue(lvalue.Pointer, expectedType);
+            }
+        }
+
+
         var val = dispatcher.EmitExpression(expr, expectedType);
+        if (expectStructAsPtr && val.Type is StructType structType)
+        {
+            var alloc = ctx.Builder.BuildAlloca(structType.LlvmStructType);
+            ctx.Builder.BuildStore(val.Value, alloc);
+            return new TypedValue(alloc, BifyType.CreatePointer(structType, ctx));
+        }
+
+        BifyDebug.Log($"val: {val}");
         return val;
     }
 

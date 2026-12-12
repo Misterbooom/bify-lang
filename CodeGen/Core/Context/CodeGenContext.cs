@@ -38,6 +38,7 @@ public class CodeGenContext : IDisposable
     public readonly RuntimePanic RuntimePanic;
     public readonly DiagnosticBag Diagnostics;
     public readonly StaticLifeCycle StaticLifeCycle;
+    public readonly ShimGenerator ShimGenerator;
     public int CurrentLine;
     public readonly Dictionary<string, ModuleType> ModulesMap = [];
 
@@ -62,6 +63,7 @@ public class CodeGenContext : IDisposable
         HeapControl = new HeapControl(this);
         RuntimePanic = new RuntimePanic(this);
         StaticLifeCycle = new StaticLifeCycle(this);
+        ShimGenerator = new ShimGenerator(this);
         HeapControl.DefineRuntimeFunctions();
         RuntimePanic.DefineRuntimeFunctions();
         StaticLifeCycle.DeclareCleanUpStatics();

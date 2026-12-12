@@ -25,7 +25,7 @@ public class TypeRegistry
         Register("float", BifyType.CreateFloat(ctx));
         Register("bool", BifyType.CreateBool(ctx));
         Register("void", BifyType.CreateVoid(ctx));
-        Register("null", BifyType.CreateNull(ctx));
+        // Register("null", BifyType.CreateNull(ctx));
         Register("double", BifyType.CreateDouble(ctx));
         Register("ptr", BifyType.CreateRawPointer(ctx));
     }

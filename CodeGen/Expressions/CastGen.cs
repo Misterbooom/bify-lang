@@ -2,6 +2,7 @@
 using System;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
+using BifyLang.CodeGen.Core.Emitters;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.Exceptions;
@@ -14,6 +15,14 @@ public class CastGen
     public static TypedValue EmitCast(CodeGenContext ctx, ExpressionDispatcher dispatcher, AstCast castNode)
     {
         BifyType targetType = TypeResolver.Resolve(castNode.TypeNode, ctx);
+        if (new LValueResolver(ctx).TryResolveLValue(castNode.ValueNode, out var lvalue))
+        {
+            if (lvalue.Type is StructType st && targetType is PointerType ptr &&
+                ptr.InnerType is StructType target && st.FullName == target.FullName)
+            {
+                return new TypedValue(lvalue.Pointer, BifyType.CreatePointer(st, ctx));
+            }
+        }
         TypedValue value = dispatcher.EmitExpression(castNode.ValueNode);
 
         if (targetType is ClassType targetNullClass && value.Type.Name == "null")

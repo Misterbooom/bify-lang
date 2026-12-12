@@ -41,7 +41,11 @@ public static class CompilationHelper
         return (AstModule)node;
     }
 
-    public static void CompileFile(string filePath, string? outputFilePath = null, CompilerFlags flags = CompilerFlags.NONE)
+    public static void CompileFile(
+        string filePath,
+        string? outputFilePath = null,
+        CompilerFlags flags = CompilerFlags.NONE,
+        IReadOnlyList<string>? extraObjectFiles = null)
     {
         bool emitTokensJson = flags.HasFlag(CompilerFlags.EMIT_TOKENS_JSON);
         bool emitTokens = flags.HasFlag(CompilerFlags.EMIT_TOKENS);
@@ -82,6 +86,6 @@ public static class CompilationHelper
         }
 
         var compiler = new BifyCompiler();
-        compiler.Compile(astModule, filePath, resolvedOutPath, flags, diagnostics);
+        compiler.Compile(astModule, filePath, resolvedOutPath, flags, diagnostics, extraObjectFiles);
     }
 }

@@ -24,10 +24,25 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
         if (target.Type is not CallableType fn)
             return Fail<TypedValue>($"cannot call '{call.CallableName.Token.Value}'", DiagnosticKind.TYPE, call);
 
-        var args = ResolveArgs(call, fn);
-        var raw = args.Select(a => a.Value.Value).ToArray();
+        var args = ResolveArgs(call, fn).ToList();
+        var raw = args.Select(a => a.Value.Value).ToList();
         CheckUnsafe(fn, call.CallableName);
-        var res = _ctx.Builder.BuildCall2(fn.Type, target.Value, raw);
+        LLVMValueRef alloc = default;
+        StructType? retStruct = fn.IsExtern ? fn.ReturnType as StructType : null;
+
+        if (retStruct != null)
+        {
+            alloc = _ctx.BuildEntryAlloca(retStruct.LlvmStructType, "_struct");
+            raw.Insert(0, alloc);
+        }
+
+        var res = _ctx.Builder.BuildCall2(fn.Type, target.Value, raw.ToArray());
+
+        if (retStruct != null)
+        {
+            res = _ctx.Builder.BuildLoad2(retStruct.LlvmStructType, alloc, "load");
+        }
+
         return new TypedValue(res, fn.ReturnType);
     }
 
@@ -50,7 +65,8 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return AbortPoison<TypedValue>();
         if (!method.IsStatic && !thisPtr.HasValue)
         {
-            return Fail<TypedValue>($"cannot call instance method '{id.Name}' on static type '{type.Name}'", DiagnosticKind.TYPE, call);
+            return Fail<TypedValue>($"cannot call instance method '{id.Name}' on static type '{type.Name}'",
+                DiagnosticKind.TYPE, call);
         }
 
         MemberResolver.CheckAccess(_ctx, method.DeclaringType, method.AccessLevel, method.Name, method.IsStatic);
@@ -61,7 +77,9 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
         LLVMValueRef[] raw;
         if (method.IsStatic && thisPtr.HasValue)
         {
-            return Fail<TypedValue>($"cannot call static method '{method.Name} on instance of '{method.DeclaringType.Name}'", DiagnosticKind.TYPE,  call.CallableName);
+            return Fail<TypedValue>(
+                $"cannot call static method '{method.Name} on instance of '{method.DeclaringType.Name}'",
+                DiagnosticKind.TYPE, call.CallableName);
         }
         else if (method.IsStatic)
         {
@@ -81,6 +99,7 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             callee = ResolveMethodCallee(type, thisPtr!.Value, method);
             raw = [thisPtr.Value, .. args.Select(a => a.Value.Value)];
         }
+
         CheckUnsafe(method.Signature, call.CallableName);
         var res = _ctx.Builder.BuildCall2(method.Signature.Type, callee, raw);
         return new TypedValue(res, method.Signature.ReturnType);
@@ -92,15 +111,29 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return Fail<TypedValue>($"no function '{name}' in module '{mod.Name}'", DiagnosticKind.ATTRIBUTE, call);
 
         if (sym.AccessLevel == AccessLevel.PRIVATE)
-            return Fail<TypedValue>($"cannot access private function '{name}' in module '{mod.Name}'", DiagnosticKind.ATTRIBUTE, call.CallableName);
+            return Fail<TypedValue>($"cannot access private function '{name}' in module '{mod.Name}'",
+                DiagnosticKind.ATTRIBUTE, call.CallableName);
 
         if (sym.Type is not CallableType fn)
             return Fail<TypedValue>($"'{name}' in module '{mod.Name}' is not callable", DiagnosticKind.TYPE, call);
 
         var args = ResolveArgs(call, fn);
-        var raw = args.Select(a => a.Value.Value).ToArray();
-        CheckUnsafe(fn,call.CallableName);
-        var res = _ctx.Builder.BuildCall2(fn.Type, sym.Pointer, raw);
+        var raw = args.Select(a => a.Value.Value).ToList();
+        CheckUnsafe(fn, call.CallableName);
+        LLVMValueRef alloc = default;
+        StructType? retStruct = fn.IsExtern ? fn.ReturnType as StructType : null;
+
+        if (retStruct != null)
+        {
+            alloc = _ctx.BuildEntryAlloca(retStruct.LlvmStructType, "_struct");
+            raw.Insert(0, alloc);
+        }
+
+        var res = _ctx.Builder.BuildCall2(fn.Type, sym.Pointer, raw.ToArray());
+        if (retStruct != null)
+        {
+            res = _ctx.Builder.BuildLoad2(retStruct.LlvmStructType, alloc, "load");
+        }
         return new TypedValue(res, fn.ReturnType);
     }
 
@@ -111,7 +144,9 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             _ctx.Fail("unsafe method/function requires unsafe context", DiagnosticKind.TYPE, fallbackNode);
         }
     }
-    private (LLVMValueRef? ThisPtr, ICompositeType? Type, ModuleType? moduleType) ResolveReceiver(AstNode node, AstCall call)
+
+    private (LLVMValueRef? ThisPtr, ICompositeType? Type, ModuleType? moduleType) ResolveReceiver(AstNode node,
+        AstCall call)
     {
         if (new LValueResolver(_ctx).TryResolveLValue(node, out var lval))
         {
@@ -164,7 +199,8 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             var ptr = LLVMTypeRef.CreatePointer(_ctx.Context.Int8Type, 0);
             var vptr = _ctx.Builder.BuildStructGEP2(type.LlvmStructType, thisPtr, 0, "vptr_slot");
             var vtable = _ctx.Builder.BuildLoad2(ptr, vptr, "vtable");
-            LLVMValueRef[] idx = [LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, (ulong)method.VTableIndex, false)];
+            LLVMValueRef[] idx =
+                [LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, (ulong)method.VTableIndex, false)];
             var slot = _ctx.Builder.BuildGEP2(ptr, vtable, idx, "slot_ptr");
             return _ctx.Builder.BuildLoad2(ptr, slot, $"{method.Name}_fn");
         }
@@ -194,5 +230,6 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             fn.ParametersType,
             call,
             "Function",
-            fn.Type.IsFunctionVarArg);
+            fn.Type.IsFunctionVarArg,
+            fn.IsExtern && fn.ReturnType is StructType, fn.IsExtern);
 }

@@ -230,4 +230,51 @@ public class UnsafeContextTests : BifyTestBase
         }
         """, "ok");
     }
+
+    [Test]
+    public void StructRefToPointer_InsideUnsafeBlock_Compiles()
+    {
+        AssertValidFunction("""
+        struct Point {
+            mut x: i32;
+            mut y: i32;
+        }
+
+        func test() {
+            val p: Point = new Point(x: 1, y: 2);
+            unsafe {
+                val ptrP: Point* = ref p;
+            }
+        }
+        """);
+    }
+
+    [Test]
+    public void StructRefToPointer_OutsideUnsafe_FailsCompilation()
+    {
+        AssertCompileError("""
+        struct Point {
+            mut x: i32;
+            mut y: i32;
+        }
+
+        func test() {
+            val p: Point = new Point(x: 1, y: 2);
+            val ptrP: Point* = ref p;
+        }
+        """, DiagnosticKind.TYPE);
+    }
+
+    [Test]
+    public void NonStructRefToPointer_InsideUnsafe_FailsCompilation()
+    {
+        AssertCompileError("""
+        func test() {
+            val x: i32 = 10;
+            unsafe {
+                val ptrX: i32* = ref x;
+            }
+        }
+        """, DiagnosticKind.TYPE);
+    }
 }

@@ -104,7 +104,7 @@ public static class ArrayHelper
 
     public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
     {
-        var lenCapType = BifyType.CreateU64(ctx);        var rawType = BifyType.CreatePointer(arrayType.ItemType, ctx);
+        var lenCapType = BifyType.CreateI64(ctx);        var rawType = BifyType.CreatePointer(arrayType.ItemType, ctx);
         arrayType.Fields["len"] = new ClassField(
             name: "len",
             type: lenCapType,

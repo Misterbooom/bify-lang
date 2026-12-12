@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using BifyLang.Ast;
@@ -49,9 +50,17 @@ public class BifyCompiler
         return true;
     }
 
-    public void Compile(AstModule moduleNode, string filePath, string outputFilePath, CompilerFlags flags, DiagnosticBag? initialDiagnostics = null)
+    public void Compile(
+        AstModule moduleNode,
+        string filePath,
+        string outputFilePath,
+        CompilerFlags flags,
+        DiagnosticBag? initialDiagnostics = null,
+        IReadOnlyList<string>? extraObjectFiles = null)
     {
         var ctx = new CodeGenContext(initialDiagnostics);
+        string? shimSourcePath = null;
+        string? shimObjectPath = null;
         try
         {
 
@@ -71,7 +80,17 @@ public class BifyCompiler
                 throw new InvalidOperationException("Module verification failed.");
             }
 
-            EmitOutput(outputFilePath, flags, module);
+            shimSourcePath = ctx.ShimGenerator.Generate();
+            if (shimSourcePath != null)
+            {
+                shimObjectPath = CompileShimToObject(shimSourcePath);
+            }
+
+            IReadOnlyList<string?>? allExtraObjectFiles = shimObjectPath != null
+                ? (extraObjectFiles != null ? [.. extraObjectFiles, shimObjectPath] : [shimObjectPath])
+                : extraObjectFiles;
+
+            EmitOutput(outputFilePath, flags, module, allExtraObjectFiles);
         }
         catch (BifyCompilationException)
         {
@@ -85,6 +104,13 @@ public class BifyCompiler
             }
             throw;
         }
+        finally
+        {
+            if (shimSourcePath != null && File.Exists(shimSourcePath))
+                File.Delete(shimSourcePath);
+            if (shimObjectPath != null && File.Exists(shimObjectPath))
+                File.Delete(shimObjectPath);
+        }
     }
 
     public static void EmitEntryPoint(CodeGenContext ctx, LLVMModuleRef module)
@@ -95,7 +121,7 @@ public class BifyCompiler
         EmitEntryPointWrapper(ctx, module, userMain);
     }
 
-    private void EmitOutput(string outputFilePath, CompilerFlags flags, LLVMModuleRef module)
+    private void EmitOutput(string outputFilePath, CompilerFlags flags, LLVMModuleRef module, IReadOnlyList<string?>? extraObjectFiles = null)
     {
         string fileExtension = Path.GetExtension(outputFilePath);
         switch (fileExtension)
@@ -104,7 +130,7 @@ public class BifyCompiler
                 GenerateObjectFile(outputFilePath, module);
                 break;
             case ".out" or "":
-                GenerateExecutable(outputFilePath, flags, module);
+                GenerateExecutable(outputFilePath, flags, module, extraObjectFiles);
                 break;
             case ".ir":
                 File.WriteAllText(outputFilePath, module.ToString());
@@ -180,7 +206,7 @@ public class BifyCompiler
         }
     }
 
-    public void GenerateExecutable(string outputFilePath, CompilerFlags flags, LLVMModuleRef module)
+    public void GenerateExecutable(string outputFilePath, CompilerFlags flags, LLVMModuleRef module, IReadOnlyList<string?>? extraObjectFiles = null)
     {
         string tempObjFile = Path.Combine(Path.GetTempPath(), $"bify_{Guid.NewGuid():N}.o");
 
@@ -188,7 +214,7 @@ public class BifyCompiler
         {
             GenerateObjectFile(tempObjFile, module);
 
-            LinkLibraries(tempObjFile, outputFilePath);
+            LinkLibraries(tempObjFile, outputFilePath, extraObjectFiles);
         }
         finally
         {
@@ -204,18 +230,68 @@ public class BifyCompiler
         }
     }
 
-    public void LinkLibraries(string objectFilePath, string outputFilePath)
+    private static string CompileShimToObject(string shimSourcePath)
+    {
+        string shimObjPath = Path.Combine(Path.GetTempPath(), $"bify_shim_{Guid.NewGuid():N}.o");
+
+        var processInfo = new ProcessStartInfo
+        {
+            FileName = "clang",
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        processInfo.ArgumentList.Add("-x");
+        processInfo.ArgumentList.Add("c");
+        processInfo.ArgumentList.Add("-c");
+        processInfo.ArgumentList.Add(shimSourcePath);
+        processInfo.ArgumentList.Add("-o");
+        processInfo.ArgumentList.Add(shimObjPath);
+
+        using var process = Process.Start(processInfo)
+            ?? throw new InvalidOperationException("Failed to start clang process for shim compilation.");
+
+        string error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+
+        if (process.ExitCode != 0)
+        {
+            if (File.Exists(shimObjPath))
+                File.Delete(shimObjPath);
+            throw new InvalidOperationException($"Clang shim compilation failed:\n{error}");
+        }
+
+        return shimObjPath;
+    }
+
+    public void LinkLibraries(string objectFilePath, string outputFilePath, IReadOnlyList<string?>? extraObjectFiles = null)
     {
         string runtimeObjPath = ResolveRuntimePath();
 
         var processInfo = new ProcessStartInfo
         {
             FileName = "clang",
-            Arguments = $"\"{objectFilePath}\" \"{runtimeObjPath}\" -o \"{outputFilePath}\"",
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        processInfo.ArgumentList.Add(objectFilePath);
+        processInfo.ArgumentList.Add(runtimeObjPath);
+        if (extraObjectFiles != null)
+        {
+            foreach (string? extraObj in extraObjectFiles)
+            {
+                if (string.IsNullOrEmpty(extraObj))
+                    continue;
+
+                if (!File.Exists(extraObj))
+                    throw new FileNotFoundException($"Could not find object file to link at '{extraObj}'.", extraObj);
+
+                processInfo.ArgumentList.Add(extraObj);
+            }
+        }
+        processInfo.ArgumentList.Add("-o");
+        processInfo.ArgumentList.Add(outputFilePath);
 
         using var process = Process.Start(processInfo)
             ?? throw new InvalidOperationException("Failed to start clang process.");

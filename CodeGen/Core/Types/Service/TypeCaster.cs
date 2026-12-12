@@ -22,6 +22,13 @@ public static class TypeCaster
             return fromRef.InnerType.Name == toRef.InnerType.Name;
         }
 
+        if (from is RefType refType && to is PointerType targetPtr && targetPtr is not RawPointerType)
+        {
+            return refType.InnerType is StructType fromStructInner
+                && targetPtr.InnerType is StructType toStructInner
+                && fromStructInner.FullName == toStructInner.FullName;
+        }
+
         if (from.Name == to.Name)
             return true;
 
@@ -96,6 +103,24 @@ public static class TypeCaster
             return value;
         }
 
+        if (value.Type is RefType refType && targetType is PointerType targetPtr && targetPtr is not RawPointerType)
+        {
+            if (refType.InnerType is StructType fromStructInner
+                && targetPtr.InnerType is StructType toStructInner
+                && fromStructInner.FullName == toStructInner.FullName)
+            {
+                if (!ctx.CurrentScope.IsUnsafe)
+                    return ctx.Fail<TypedValue>(
+                        $"implicit conversion from '{refType.Name}' to '{targetPtr.Name}' requires unsafe context",
+                        DiagnosticKind.TYPE);
+
+                return new TypedValue(value.Value, targetPtr, value.IsWeak);
+            }
+
+            return ctx.Fail<TypedValue>($"cannot convert '{refType.Name}' to '{targetPtr.Name}'",
+                DiagnosticKind.TYPE);
+        }
+
         if (value.Type is StructType valStruct && targetType is StructType targetStruct)
         {
             if (valStruct.FullName == targetStruct.FullName)
@@ -157,6 +182,14 @@ public static class TypeCaster
 
         if (value.Type.Name == targetType.Name)
             return value;
+
+        if (value.Type is RefType refType && targetType is PointerType)
+        {
+            if (refType.InnerType is not StructType)
+                return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'", DiagnosticKind.CAST);
+
+            return CastPointer(ctx, value, targetType, "cast_ptr");
+        }
 
         if (value.Type is PointerType &&
             targetType is PointerType)

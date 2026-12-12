@@ -1,67 +1,22 @@
-  class Leaf {
-            public constructor() {}
-        }
-
-        abstract class Shape {
-            public abstract func area() -> i32;
-        }
-
-        class Circle : Shape {
-            public mut radius: i32 = 1;
-            public constructor() {}
-            public override func area() -> i32 {
-                return radius * radius;
-            }
-        }
-
-        final class Square : Shape {
-            public mut side: i32 = 2;
-            public constructor() {}
-            public override func area() -> i32 {
-                return side * side;
-            }
-        }
-
-        class Base {
-            public mut tag: i32 = 1;
-            public constructor() {}
-            public virtual func kind() -> i32 {
-                return 0;
-            }
-        }
-
-        class Derived : Base {
-            public mut extra: i32 = 42;
-            public constructor() {}
-            public override func kind() -> i32 {
-                return 1;
-            }
-        }
-
-        class Sibling : Base {
-            public constructor() {}
-            public override func kind() -> i32 {
-                return 2;
-            }
-        }
-
-        static class StaticHelper {
-            public static func ping() -> i32 {
-                return 1;
-            }
-        }
-
-        struct Vec2 {
+        struct Point {
             mut x: i32;
             mut y: i32;
+        };
+        struct BigStruct{
+            mut a:i32;
+            mut b:i32;
+            mut c:i32;
+            mut d:i32;
+        }
+        extern func point_sum(p: Point) -> i32;
+
+        func buildPoint(a: i32, b: i32) -> Point {
+            return new Point(x: a, y: b);
         }
 
-        struct Vec3 {
-            mut x: i32;
-            mut y: i32;
-            mut z: i32;
-        }
-        func main(){
-            val base:Shape = new Square();
-            printf("is circle?:%d", base is Circle) 
+        func main() -> i32 {
+            unsafe {
+                printf("%d", point_sum(buildPoint(19, 23)));
+            }
+            return 0;
         }

@@ -29,16 +29,21 @@ public class FunctionGen(CodeGenContext ctx) : CodeGenBase(ctx)
         }
 
         if (!FlagChecker.ParseFunctionFlags(functionDecl.FlagNode, out var accessLevel, out var isUnsafe,
+                out var isExtern,
                 out var error))
         {
-
             _ctx.Error(error, DiagnosticKind.TYPE, functionDecl.FlagNode);
         }
 
-        if (functionDecl.BlockNode == null)
+        if (functionDecl.BlockNode != null && isExtern)
+        {
+            _ctx.Error("extern function cant have body", DiagnosticKind.SYNTAX, functionDecl.FunctionNameNode);
+        }
+        else if (functionDecl.BlockNode == null && !isExtern)
         {
             _ctx.Error("missing function body", DiagnosticKind.SYNTAX, functionDecl.FunctionNameNode);
         }
+
         var returnType = TypeResolver.Resolve(functionDecl.TypeNode, _ctx);
         var parameters = ParameterResolver.Resolve(functionDecl.ArgumentsNode, _ctx);
         var paramTypes = parameters.Select(p => p.Type.Type).ToArray();
@@ -46,9 +51,20 @@ public class FunctionGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
 
         var functionType = LLVMTypeRef.CreateFunction(returnType.Type, paramTypes, false);
-        var functionValue = _ctx.Module.AddFunction(mangledName, functionType);
+        LLVMValueRef functionValue;
+        var callableType =
+            new CallableType(functionName, mangledName, [.. parameters], returnType, functionType, isUnsafe | isExtern,
+                isExtern);
+        if (callableType.IsExtern)
+        {
+            ( functionValue, callableType ) = _ctx.ShimGenerator.AddFunction(callableType);
+        }
+        else
+        {
+            functionValue = _ctx.Module.AddFunction(mangledName, functionType);
+        }
 
-        _ctx.CurrentScope.Define(functionName, functionValue, new CallableType(functionName, mangledName, [..parameters], returnType, functionType, isUnsafe), accessLevel:accessLevel);
+        _ctx.CurrentScope.Define(functionName, functionValue, callableType, accessLevel: accessLevel);
 
         return functionValue;
     }
@@ -65,10 +81,10 @@ public class FunctionGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
         _ = new FunctionPathChecker(functionDecl, _ctx);
 
+        if (callableType.IsExtern) return;
         var functionValue = _ctx.Module.GetNamedFunction(callableType.FullName);
         if (functionValue.Handle == 0)
             throw new InvalidOperationException("Can't find function in module.");
-
         _bodyEmitter.Emit(functionValue, callableType, functionDecl.BlockNode);
     }
 

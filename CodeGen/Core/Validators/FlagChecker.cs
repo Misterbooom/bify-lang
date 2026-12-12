@@ -9,7 +9,7 @@ namespace BifyLang.CodeGen.Core.Validators;
 
 public static class FlagChecker
 {
-    private static readonly HashSet<string> _functionFlags = ["public", "private", "unsafe"];
+    private static readonly HashSet<string> _functionFlags = ["public", "private", "unsafe", "extern"];
     private static readonly HashSet<string> _methodFlags = ["public", "private", "protected", "virtual", "override", "abstract", "final", "static", "unsafe"];
     private static readonly HashSet<string> _structMethodFlags = ["public", "private"];
     private static readonly HashSet<string> _attributeFlags = ["public", "private", "protected", "weak", "mut", "val", "static", "ref"];
@@ -94,10 +94,12 @@ public static class FlagChecker
         AstFlag? flagNode,
         out AccessLevel accessLevel,
         out bool isUnsafe,
+        out bool isExtern,
         out string? error)
     {
         var list = flagNode?.ToStringArray().ToList() ?? [];
         accessLevel = ParseAccessLevel(list, AccessLevel.PRIVATE);
+        isExtern = list.Contains("extern");
         isUnsafe = list.Contains("unsafe");
         return CheckFunctionFlags(list, out error);
     }
