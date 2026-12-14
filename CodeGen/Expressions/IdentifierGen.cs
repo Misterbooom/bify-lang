@@ -19,6 +19,7 @@ public static class IdentifierGen
         {
             "true"  => LiteralGen.EmitBool(ctx, new AstBoolean(identifier.Token, true)),
             "false" => LiteralGen.EmitBool(ctx, new AstBoolean(identifier.Token, false)),
+            "__LINE__" =>new TypedValue(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)identifier.LineNumber, false), BifyType.CreateI32((ctx))),
             "null"  => LiteralGen.EmitNull(ctx, new AstNull(identifier.Token)),
             _ => ResolveAndLoad(ctx, identifier)
         };

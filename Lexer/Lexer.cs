@@ -282,7 +282,7 @@ namespace BifyLang.Lexer
                 DiagnosticKind.SYNTAX,
                 new SourceLocation(_filePath, _lineCount, startColumn)
             );
-            return new Token(tokenType, result.ToString()) { IsPoison = true };
+            return new Token(tokenType, result.ToString()) { IsPoison = true, };
         }
 
         public string GenerateIdentifier()

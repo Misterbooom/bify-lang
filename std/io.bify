@@ -1,4 +1,29 @@
-extern func printf(format:i8*, ...);
-func print(){
-    
+import "str";
+private extern func __bify_raw_alloc(size: i64) -> i8*;
+private extern func __bify_raw_free(p: i8*);
+private extern func realloc(p:i8*, size:i64)->i8*;
+private extern func getchar() -> i32;
+public func readLine(s:i8*) -> str.String {
+    print(s);
+    unsafe {
+        mut ch = getchar();
+        mut size = 0;
+        mut cap = 1;
+        mut buf = __bify_raw_alloc(cap);
+        while (ch != -1 && ch != '\n') {
+            if (ch == '\r') {
+                ch = getchar();
+                continue;
+            }
+            if (size + 1 >= cap) {
+                cap *= 2;
+                buf = realloc(buf, cap);
+            }
+            buf[size] = ch as i8;
+            size++;
+            ch = getchar();
+        }
+        buf[size] = '\0';
+        return new str.String(buf, true);
+    }
 }

@@ -79,12 +79,12 @@ public class AsAndIsExecutionTests : BifyTestBase
             val d1: Dog = empty as Dog;
             val d2: Dog = null as Dog;
             val e1: Entity = empty as Entity;
-            printf("%d %d %d\n", d1 == null, d2 == null, e1 == null);
+            println(d1 == null, " ", d2 == null, " ", e1 == null);
             return 0;
         }
         """;
 
-        AssertExecution(code, "1 1 1");
+        AssertExecution(code, "true true true");
     }
 
     [Test]
@@ -101,16 +101,16 @@ public class AsAndIsExecutionTests : BifyTestBase
             val fromUnrelated: Dog = vehicle as Dog;
             val backToVehicle: Vehicle = catAsAnimal as Vehicle;
 
-            printf("%d %d %d %d\n",
-                fromBase == null,
-                fromSibling == null,
-                fromUnrelated == null,
+            println(
+                fromBase == null, " ",
+                fromSibling == null, " ",
+                fromUnrelated == null, " ",
                 backToVehicle == null);
             return 0;
         }
         """;
 
-        AssertExecution(code, "1 1 1 1");
+        AssertExecution(code, "true true true true");
     }
 
     [Test]
@@ -131,14 +131,15 @@ public class AsAndIsExecutionTests : BifyTestBase
             val aAsDog: Dog = eAnimal as Dog;
             val aAsPuppy: Puppy = eAnimal as Puppy;
 
-            printf("%d %d %d %d %d | %d %d %d %d\n",
-                asEntity != null, asAnimal != null, asDog != null, asPuppy != null, asCat == null,
-                aAsEntity != null, aAsAnimal != null, aAsDog == null, aAsPuppy == null);
+            println(
+                asEntity != null, " ", asAnimal != null, " ", asDog != null, " ", asPuppy != null, " ", asCat == null,
+                " | ",
+                aAsEntity != null, " ", aAsAnimal != null, " ", aAsDog == null, " ", aAsPuppy == null);
             return 0;
         }
         """;
 
-        AssertExecution(code, "1 1 1 1 1 | 1 1 1 1");
+        AssertExecution(code, "true true true true true | true true true true");
     }
 
     [Test]
@@ -178,16 +179,16 @@ public class AsAndIsExecutionTests : BifyTestBase
             val cOk: Circle = s2 as Circle;
             val up: Shape = sqOk as Shape;
 
-            printf("%d %d %d %d\n",
-                sqOk.area(),
-                sqFail == null,
-                cOk.area(),
+            println(
+                sqOk.area(), " ",
+                sqFail == null, " ",
+                cOk.area(), " ",
                 up.area());
             return 0;
         }
         """;
 
-        AssertExecution(code, "25 1 48 25");
+        AssertExecution(code, "25 true 48 25");
     }
 
     // =========================================================================
@@ -204,10 +205,10 @@ public class AsAndIsExecutionTests : BifyTestBase
             val asAnimal: Animal = asDog as Animal;
 
             // Even when statically typed as Dog or Animal, VTable must dispatch to Puppy overrides
-            printf("%d %d %d %d\n",
-                asDog.code(),
-                asDog.speak(),
-                asAnimal.code(),
+            println(
+                asDog.code(), " ",
+                asDog.speak(), " ",
+                asAnimal.code(), " ",
                 asAnimal.speak());
             return 0;
         }
@@ -229,10 +230,10 @@ public class AsAndIsExecutionTests : BifyTestBase
             recovered.collarId = 9;
 
             // Mutation via downcast reference must be visible on original reference
-            printf("%d %d %d %d\n",
-                dog.id,
-                dog.collarId,
-                recovered.barkVolume(),
+            println(
+                dog.id, " ",
+                dog.collarId, " ",
+                recovered.barkVolume(), " ",
                 asEntity.id);
             return 0;
         }
@@ -272,16 +273,16 @@ public class AsAndIsExecutionTests : BifyTestBase
             val eCat: Entity = new Cat();
             val v: Vehicle = new Vehicle();
 
-            printf("%d %d | %d %d %d %d %d | %d %d %d | %d %d\n",
-                eNull is Entity, eNull is Dog,
-                ePuppy is Entity, ePuppy is Animal, ePuppy is Dog, ePuppy is Puppy, ePuppy is Cat,
-                eCat is Animal, eCat is Cat, eCat is Dog,
-                v is Vehicle, v is Entity);
+            println(
+                eNull is Entity, " ", eNull is Dog, " | ",
+                ePuppy is Entity, " ", ePuppy is Animal, " ", ePuppy is Dog, " ", ePuppy is Puppy, " ", ePuppy is Cat, " | ",
+                eCat is Animal, " ", eCat is Cat, " ", eCat is Dog, " | ",
+                v is Vehicle, " ", v is Entity);
             return 0;
         }
         """;
 
-        AssertExecution(code, "0 0 | 1 1 1 1 0 | 1 1 0 | 1 0");
+        AssertExecution(code, "false false | true true true true false | true true false | true false");
     }
 
     [Test]
@@ -311,7 +312,7 @@ public class AsAndIsExecutionTests : BifyTestBase
                 }
             }
 
-            printf("%d %d %d\n", dogSum, catSum, nullCount);
+            println(dogSum, " ", catSum, " ", nullCount);
             return 0;
         }
         """;
@@ -336,12 +337,12 @@ public class AsAndIsExecutionTests : BifyTestBase
             val ok2: bool = k.pet is Cat || k.pet is Dog;
             val ok3: bool = (k.pet is Puppy) == true;
             val chained: Dog = (k.pet as Entity) as Dog;
-            printf("%d %d %d %d\n", ok1, ok2, ok3, chained.speak());
+            println(ok1, " ", ok2, " ", ok3, " ", chained.speak());
             return 0;
         }
         """;
 
-        AssertExecution(code, "1 1 1 300");
+        AssertExecution(code, "true true true 300");
     }
 
     // =========================================================================
@@ -403,7 +404,7 @@ public class AsAndIsExecutionTests : BifyTestBase
             val c1: i32 = TrackedBase.dtorCount;
             val r2: i32 = testFailureScope();
             val c2: i32 = TrackedBase.dtorCount;
-            printf("%d %d %d %d\n", r1, c1, r2, c2);
+            println(r1, " ", c1, " ", r2, " ", c2);
             return 0;
         }
         """;
@@ -464,7 +465,7 @@ public class AsAndIsExecutionTests : BifyTestBase
 
         func main() -> i32 {
             val res: i32 = runTempChecks();
-            printf("%d %d\n", res, CounterBase.destroyed);
+            println(res, " ", CounterBase.destroyed);
             return 0;
         }
         """;
@@ -488,12 +489,12 @@ public class AsAndIsExecutionTests : BifyTestBase
             strong = null;
 
             val deadAfterLocal: bool = aliveDog != null;
-            printf("%d %d %d\n", aliveIsDog, aliveSpeak, deadAfterLocal);
+            println(aliveIsDog, " ", aliveSpeak, " ", deadAfterLocal);
             return 0;
         }
         """;
 
-        AssertExecution(code, "1 300 1");
+        AssertExecution(code, "true 300 true");
 
         string expiredCode = AnimalHierarchy + """
         func checkExpired() -> i32 {
@@ -503,7 +504,7 @@ public class AsAndIsExecutionTests : BifyTestBase
             strong = null;
             val afterIs: bool = w is Dog;
             val afterAs: Dog = w as Dog;
-            printf("%d %d %d\n", beforeIs, afterIs, afterAs == null);
+            println(beforeIs, " ", afterIs, " ", afterAs == null);
             return 0;
         }
 
@@ -512,7 +513,7 @@ public class AsAndIsExecutionTests : BifyTestBase
         }
         """;
 
-        AssertExecution(expiredCode, "1 0 1");
+        AssertExecution(expiredCode, "true false true");
     }
 
     // =========================================================================
@@ -532,13 +533,13 @@ public class AsAndIsExecutionTests : BifyTestBase
             val fZero: bool = 0.0 as bool;
             val fNonZero: bool = 2.5 as bool;
             val bToI32: i32 = fNonZero as i32;
-            printf("%d %d %u %d %d %d %d\n",
-                pos, neg, wrap as u32, narrowed as i32, fZero, fNonZero, bToI32);
+            println(
+                pos, " ", neg, " ", wrap as i32, " ", narrowed as i32, " ", fZero, " ", fNonZero, " ", bToI32);
             return 0;
         }
         """;
 
-        AssertExecution(code, "3 -3 2 65 0 1 1");
+        AssertExecution(code, "3 -3 2 65 false true 1");
     }
 
     [Test]
@@ -552,13 +553,13 @@ public class AsAndIsExecutionTests : BifyTestBase
                 val raw: ptr = arr.raw as ptr;
                 val typed: i32* = raw as i32*;
                 typed[1] = 77;
-                printf("%d %d %d\n", typed[0], arr[1], nullPtr == null);
+                println(typed[0], " ", arr[1], " ", nullPtr == null);
             }
             return 0;
         }
         """;
 
-        AssertExecution(code, "10 77 1");
+        AssertExecution(code, "10 77 true");
     }
 
     [Test]
@@ -605,7 +606,7 @@ public class AsAndIsExecutionTests : BifyTestBase
                 val isC2: bool = s2 is shapes.Circle;
                 val c1: shapes.Circle = s1 as shapes.Circle;
                 val c2: shapes.Circle = s2 as shapes.Circle;
-                printf("%d %d %d %d\n", isC1, isC2, c1.id(), c2 == null);
+                println(isC1, " ", isC2, " ", c1.id(), " ", c2 == null);
                 return 0;
             }
             """);
@@ -627,7 +628,7 @@ public class AsAndIsExecutionTests : BifyTestBase
             string stderr = process.StandardError.ReadToEnd();
             process.WaitForExit(5000);
             Assert.That(process.ExitCode, Is.EqualTo(0), $"Stderr: {stderr}");
-            Assert.That(stdout.Trim(), Is.EqualTo("1 0 40 1"));
+            Assert.That(stdout.Trim(), Is.EqualTo("true false 40 true"));
         }
         finally
         {

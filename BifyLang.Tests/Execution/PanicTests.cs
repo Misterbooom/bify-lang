@@ -86,7 +86,7 @@ public class PanicTests : BifyTestBase
         func main() -> i32 {
             val a: i32 = 21;
             val b: i32 = 4;
-            printf("%d %d\n", a / b, a % b);
+            println(a / b, " ", a % b);
             return 0;
         }
         """, "5 1");
@@ -266,7 +266,7 @@ public class PanicTests : BifyTestBase
 
         func main() -> i32 {
             val p: Point = new Point(x: 3, y: 4);
-            printf("%d %d\n", Counter.inc(), p.sum());
+            println(Counter.inc(), " ", p.sum());
             return 0;
         }
         """, "11 7");

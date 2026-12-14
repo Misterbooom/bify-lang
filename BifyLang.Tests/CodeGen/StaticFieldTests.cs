@@ -59,17 +59,17 @@ public class StaticFieldTests : BifyTestBase
             public mut id: i32;
             public constructor(id: i32) {
                 this.id = id;
-                printf("ctor:%d;", id);
+                print("ctor:", id, ";");
             }
             public destructor() {
-                printf("dtor:%d;", id);
+                print("dtor:", id, ";");
             }
         }
         class Holder {
             public static val shared: Resource = new Resource(42);
         }
         func main() -> i32 {
-            printf("main:%d;", Holder.shared.id);
+            print("main:", Holder.shared.id, ";");
             return 0;
         }
         """;
@@ -87,16 +87,16 @@ public class StaticFieldTests : BifyTestBase
                 this.id = id;
             }
             public destructor() {
-                printf("dtor:%d;", id);
+                print("dtor:", id, ";");
             }
         }
         class Registry {
             public static mut current: Node = new Node(1);
         }
         func main() -> i32 {
-            printf("first:%d;", Registry.current.id);
+            print("first:", Registry.current.id, ";");
             Registry.current = new Node(2);
-            printf("second:%d;", Registry.current.id);
+            print("second:", Registry.current.id, ";");
             return 0;
         }
         """;

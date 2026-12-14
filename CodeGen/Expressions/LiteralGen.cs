@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
+using BifyLang.Exceptions;
 using LLVMSharp.Interop;
 
 namespace BifyLang.CodeGen.Expressions;
@@ -43,8 +45,22 @@ public class LiteralGen
         return new TypedValue(LLVMValueRef.CreateConstPointerNull(type.Type), type);
     }
 
-    public static TypedValue EmitString(CodeGenContext ctx, string value)
+    public static TypedValue EmitString(CodeGenContext ctx, string value, bool isChar = false)
     {
+        if (isChar)
+        {
+            if (value.Length != 1)
+            {
+                ctx.Fail("invalid char",DiagnosticKind.TYPE);
+            }
+
+            return new TypedValue(LLVMValueRef.CreateConstInt(ctx.Context.Int8Type, (ulong)value[0], false),
+                BifyType.CreateI8(ctx));
+        }
+        if (ctx.StringConstants.TryGetValue(value, out var ret))
+        {
+            return ret;
+        }
         BifyType type = BifyType.CreatePointer(BifyType.CreateI8(ctx), ctx);
         var constStr = ctx.Context.GetConstString(value.AsSpan(), false);
         var globalVar = ctx.Module.AddGlobal(constStr.TypeOf, ".str");
@@ -54,6 +70,8 @@ public class LiteralGen
             LLVM.SetGlobalConstant(globalVar, 1);
         }
         globalVar.Linkage = LLVMLinkage.LLVMPrivateLinkage;
-        return new TypedValue(globalVar, type);
+        var val = new TypedValue(globalVar, type);
+        ctx.StringConstants[value] = val;
+        return val;
     }
 }

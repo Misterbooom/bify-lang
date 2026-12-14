@@ -3,6 +3,7 @@ using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Emitters;
 using BifyLang.CodeGen.Core.Types.Data;
+using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.Exceptions;
 
 namespace BifyLang.CodeGen.Expressions;
@@ -31,7 +32,8 @@ public class IndexOpGen(CodeGenContext ctx) : CodeGenBase(ctx)
             }
 
             _ctx.RuntimePanic.EmitNullCheck(target.Value, indexOp.TargetNode);
-            var gep = _ctx.Builder.BuildGEP2(pointerType.InnerType.Type, target.Value, [index.Value], "pointer_offset".AsSpan());
+            var cast = TypeCaster.ImplicitCast(_ctx, index, BifyType.CreateI64(ctx));
+            var gep = _ctx.Builder.BuildGEP2(pointerType.InnerType.Type, target.Value, [cast.Value], "pointer_offset".AsSpan());
             return new TypedValue(_ctx.Builder.BuildLoad2(pointerType.InnerType.Type, gep, "pointer_index"), pointerType.InnerType);
 
         }

@@ -41,11 +41,11 @@ public class PointerCodeGenTests : BifyTestBase
                 val p2: i32* = p + 2;
                 val p0: i32* = p2 - 2;
                 val pZero: i32* = p + 0;
-                printf("%d %d %d\n", p0 == p, p2 != p, pZero == p);
+                println(p0 == p, " ", p2 != p, " ", pZero == p);
             }
             return 0;
         }
-        """, "1 1 1");
+        """, "true true true");
     }
 
     [Test]
@@ -82,11 +82,11 @@ public class PointerCodeGenTests : BifyTestBase
                 val p1: i32* = getRaw(arr) + 1;
                 val p2: i32* = arr.raw + 1;
                 val p0: i32* = (getRaw(arr) + 2) - 2;
-                printf("%d %d\n", p1 == p2, p0 == arr.raw);
+                println(p1 == p2, " ", p0 == arr.raw);
             }
             return 0;
         }
-        """, "1 1");
+        """, "true true");
     }
 
     [Test]
@@ -121,10 +121,10 @@ public class PointerCodeGenTests : BifyTestBase
             val arr: i32[] = [1, 2];
             val p: i32* = arr.raw;
             val n: i32* = null;
-            printf("%d %d %d %d\n", p != null, n == null, p == p, p != n);
+            println(p != null, " ", n == null, " ", p == p, " ", p != n);
             return 0;
         }
-        """, "1 1 1 1");
+        """, "true true true true");
     }
 
     [Test]
@@ -136,7 +136,7 @@ public class PointerCodeGenTests : BifyTestBase
             val p: i32* = arr.raw;
             unsafe {
                 val x: i32 = p[1];
-                printf("%d\n", x);
+                println(x);
             }
             return 0;
         }
@@ -153,7 +153,7 @@ public class PointerCodeGenTests : BifyTestBase
             unsafe {
                 p[1] = 99;
             }
-            printf("%d\n", arr[1]);
+            println(arr[1]);
             return 0;
         }
         """, "99");
@@ -171,7 +171,7 @@ public class PointerCodeGenTests : BifyTestBase
             val arr: i32[] = [10, 20, 30];
             unsafe {
                 val x: i32 = getRaw(arr)[1];
-                printf("%d\n", x);
+                println(x);
             }
             return 0;
         }
@@ -186,7 +186,7 @@ public class PointerCodeGenTests : BifyTestBase
             val arr: i32[] = [10, 20, 30];
             unsafe {
                 val x: i32 = arr.raw[1];
-                printf("%d\n", x);
+                println(x);
             }
             return 0;
         }
@@ -207,7 +207,7 @@ public class PointerCodeGenTests : BifyTestBase
             unsafe {
                 val a: i32 = (p + 1)[0];
                 val b: i32 = (getRaw(arr) + 2)[0];
-                printf("%d %d\n", a, b);
+                println(a, " ", b);
             }
             return 0;
         }
@@ -229,7 +229,7 @@ public class PointerCodeGenTests : BifyTestBase
                 val a: i32 = *p;
                 val b: i32 = *(p + 1);
                 val c: i32 = *(getRaw(arr));
-                printf("%d %d %d\n", a, b, c);
+                println(a, " ", b, " ", c);
             }
             return 0;
         }
@@ -437,11 +437,11 @@ public class PointerCodeGenTests : BifyTestBase
             mut p: i32* = arr.raw;
             unsafe {
                 p = p + 1;
-                printf("%d\n", p == (arr.raw + 1));
+                println(p == (arr.raw + 1));
             }
             return 0;
         }
-        """, "1");
+        """, "true");
     }
 
     [Test]
@@ -463,6 +463,41 @@ public class PointerCodeGenTests : BifyTestBase
         AssertCompileError("""
         func test(p: i32*) {
             val q: i64* = p;
+        }
+        """, DiagnosticKind.TYPE);
+    }
+
+    [Test]
+    public void PointerAndArrayIndexWrite_SignedAndUnsignedIntegers_ExecutesCorrectly()
+    {
+        AssertExecution("""
+        func main() -> i32 {
+            val arr: i32[] = [0, 0, 0];
+            val p: i32* = arr.raw;
+            val idx32: i32 = 0;
+            val idx64: i64 = 1;
+            val idxU64: u64 = 2;
+            unsafe {
+                p[idx32] = 10;
+                p[idx64] = 20;
+                p[idxU64] = 30;
+            }
+            arr[idx64] = arr[idx64] + 5;
+            println(arr[0], " ", arr[1], " ", arr[2]);
+            return 0;
+        }
+        """, "10 25 30");
+    }
+
+    [Test]
+    public void PointerIndexWrite_NonIntegerIndex_FailsCompilation()
+    {
+        AssertCompileError("""
+        func test(p: i32*) {
+            val idx: float = 1.5;
+            unsafe {
+                p[idx] = 10;
+            }
         }
         """, DiagnosticKind.TYPE);
     }

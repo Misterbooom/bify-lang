@@ -75,11 +75,13 @@ public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
         return _ctx.BuildEntryAlloca(structType.Type, $"{structType.Name}_inst");
     }
 
-    public static void InitFields(CodeGenContext ctx, ICompositeType compositeType, LLVMValueRef instancePtr)
+    public static void InitFields(CodeGenContext ctx, ICompositeType compositeType, LLVMValueRef instancePtr, bool onlyOwn = false)
     {
         foreach (var field in compositeType.Fields.Values.OrderBy(f => f.Index))
         {
             if (field.IsPoison || field.IsStatic)
+                continue;
+            if (onlyOwn && field.DeclaringType != null && field.DeclaringType.FullName != compositeType.FullName)
                 continue;
 
             var fieldPtr = MemberResolver.ResolveFieldPtr(ctx, compositeType, instancePtr, field);

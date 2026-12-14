@@ -71,10 +71,16 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
         var pointer = _ctx.Builder.BuildLoad2(targetValue.Type.Type, targetValue.Pointer,
             $"loaded_{targetValue.Type.Name}");
         _ctx.RuntimePanic.EmitNullCheck(pointer, indexOperator.TargetNode);
-        var indexValue = TypeCaster.ImplicitCast(_ctx,
-            new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode, BifyType.CreateU64(_ctx)),
-            BifyType.CreateU64(_ctx));
-        if (targetValue.Type is PointerType pointerType)
+        var indexValue = new ExpressionDispatcher(_ctx).EmitExpression(indexOperator.IndexNode);
+        if (!indexValue.Type.IsInteger)
+            return Fail<bool>($"index must be an integer, found '{indexValue.Type.Name}'", DiagnosticKind.TYPE,
+                indexOperator.IndexNode);
+
+        var targetIndexType = indexValue.Type.IsSignedInteger
+            ? BifyType.CreateI64(_ctx)
+            : BifyType.CreateU64(_ctx);
+        indexValue = TypeCaster.ImplicitCast(_ctx, indexValue, targetIndexType);
+        if (targetValue.Type is PointerType pointerType && pointerType is not RawPointerType)
         {
             if (strict && !_ctx.CurrentScope.IsUnsafe)
             {

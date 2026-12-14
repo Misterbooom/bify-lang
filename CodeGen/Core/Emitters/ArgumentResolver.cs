@@ -64,7 +64,7 @@ public static class ArgumentResolver
         }
     }
 
-    private static List<(ArgumentInfo Info, AstNode Node)> BuildRawArguments(CodeGenContext ctx, AstNode[] argNodes,
+    public static List<(ArgumentInfo Info, AstNode Node)> BuildRawArguments(CodeGenContext ctx, AstNode[] argNodes,
         IEnumerable<ParameterInfo> parameters, bool isExtern)
     {
         var dispatcher = new ExpressionDispatcher(ctx);
@@ -89,6 +89,19 @@ public static class ArgumentResolver
         return result;
     }
 
+    public static List<ArgumentInfo> GetArguments(CodeGenContext ctx, AstNode[] argNodes)
+    {
+        List<ArgumentInfo> res = [];
+        for (int i = 0; i < argNodes.Length; i++)
+        {
+            var argNode = argNodes[i];
+            var posVal = EmitValue(ctx, new ExpressionDispatcher(ctx), argNode, null, false );
+
+            res.Add(new ArgumentInfo(string.Empty, posVal, isPositional: true, Position: i));
+        }
+
+        return res;
+    }
     private static ArgumentInfo[] BindArguments(
         CodeGenContext ctx,
         List<(ArgumentInfo Info, AstNode Node)> rawArgs,

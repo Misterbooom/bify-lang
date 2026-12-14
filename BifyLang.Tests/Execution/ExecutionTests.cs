@@ -12,7 +12,7 @@ public class ExecutionTests : BifyTestBase
     {
         AssertExecution("""
         func main() -> i32 {
-            printf("Hello %s\n", "Bify");
+            println("Hello ", "Bify");
             return 0;
         }
         """, "Hello Bify");
@@ -26,7 +26,7 @@ public class ExecutionTests : BifyTestBase
             val a: i32 = 10;
             val b: i32 = 25;
             val sum: i32 = a + b;
-            printf("%d\n", sum);
+            println(sum);
             return 0;
         }
         """, "35");
@@ -41,7 +41,7 @@ public class ExecutionTests : BifyTestBase
             for (mut i: i32 = 0; i < 100; i++) {
                 sum += i;
             }
-            printf("%d\n", sum);
+            println(sum);
             return 0;
         }
         """, "4950");
@@ -66,7 +66,7 @@ public class ExecutionTests : BifyTestBase
             val p0: i32 = pascal(4, 0);
             val p2: i32 = pascal(4, 2);
             val p4: i32 = pascal(4, 4);
-            printf("%d %d %d\n", p0, p2, p4);
+            println(p0, " ", p2, " ", p4);
             return 0;
         }
         """, "1 6 1");
@@ -88,7 +88,7 @@ public class ExecutionTests : BifyTestBase
             val r1: i32 = evaluate(1);
             val r2: i32 = evaluate(2);
             val r3: i32 = evaluate(5);
-            printf("%d %d %d\n", r1, r2, r3);
+            println(r1, " ", r2, " ", r3);
             return 0;
         }
         """, "100 200 999");
@@ -111,7 +111,7 @@ public class ExecutionTests : BifyTestBase
         func main() -> i32 {
             val calc: Calculator = new Calculator(7);
             val res: i32 = calc.multiply(6);
-            printf("%d\n", res);
+            println(res);
             return 0;
         }
         """, "42");
@@ -136,7 +136,7 @@ public class ExecutionTests : BifyTestBase
         func main() -> i32 {
             val a: Animal = new Dog();
             val sound: i32 = a.speak();
-            printf("%d\n", sound);
+            println(sound);
             return 0;
         }
         """, "2");
@@ -160,7 +160,7 @@ public class ExecutionTests : BifyTestBase
             val strong: Node = new Node(99);
             weak val w: Node = strong;
             val recovered: Node = w;
-            printf("%d %d\n", recovered.value, w.getValue());
+            println(recovered.value, " ", w.getValue());
             return 0;
         }
         """, "99 99");

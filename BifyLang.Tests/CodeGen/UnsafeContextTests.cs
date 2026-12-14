@@ -224,7 +224,7 @@ public class UnsafeContextTests : BifyTestBase
             val arr: i32[] = [10, 20, 30];
             unsafe {
                 val q: i32* = advance(arr.raw);
-                printf("ok\n");
+                println("ok");
             }
             return 0;
         }

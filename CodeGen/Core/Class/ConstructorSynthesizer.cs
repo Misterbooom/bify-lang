@@ -22,7 +22,7 @@ public static class ConstructorSynthesizer
             signature: signature,
             ctx.Module.AddFunction(mangledName,funcType),
             accessLevel: AccessLevel.PUBLIC,
-            vtableIndex: 0,
+            vtableIndex: -1,
             declaringType: classType,
             body: null,
             flags: MethodFlags.NONE,

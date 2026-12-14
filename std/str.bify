@@ -1,0 +1,345 @@
+import "std";
+import "cast";
+private extern func __bify_raw_alloc(size: i64) -> i8*;
+private extern func __bify_raw_free(p: i8*);
+private extern func memcpy(dest:i8*, src:i8*, size:i64);
+private extern func realloc(p:i8*, size:i64)->i8*;
+public class String {
+    private mut buf: i8*;
+    private mut owned: bool;
+    private mut len: i64 = 0;
+
+    public constructor(buf: i8*, owned: bool = false) {
+        this.buf = buf;
+        this.owned = owned;
+        if (buf != null) {
+            unsafe {
+                mut i: i64 = 0;
+                while (buf[i] != '\0') {
+                    i++;
+                }
+                this.len = i;
+            }
+        }
+    }
+
+    public destructor() {
+        unsafe {
+            if (owned && buf != null) {
+                __bify_raw_free(buf);
+            }
+        }
+    }
+
+    public func cstr() -> i8* {
+        return buf;
+    }
+
+    public func length() -> i64 {
+        return len;
+    }
+
+    public func isEmpty() -> bool {
+        return len == 0;
+    }
+
+    public func charAt(index: i64) -> i8 {
+        if (index < 0 || index >= len) {
+            std.panic("string index out of bounds");
+            return '\0';
+        }
+        unsafe {
+            return buf[index];
+        }
+    }
+
+    public func equals(other: String) -> bool {
+        if (other == null) {
+            return false;
+        }
+        if (len != other.len) {
+            return false;
+        }
+        unsafe {
+            mut i: i64 = 0;
+            while (i < len) {
+                if (buf[i] != other.buf[i]) {
+                    return false;
+                }
+                i++;
+            }
+        }
+        return true;
+    }
+
+    public func equalsStr(other: i8*) -> bool {
+        if (other == null) {
+            return false;
+        }
+        unsafe {
+            mut i: i64 = 0;
+            while (i < len && other[i] != '\0') {
+                if (buf[i] != other[i]) {
+                    return false;
+                }
+                i++;
+            }
+            return i == len && other[i] == '\0';
+        }
+    }
+
+    public func startsWith(prefix: i8*) -> bool {
+        if (prefix == null) {
+            return false;
+        }
+        unsafe {
+            mut i: i64 = 0;
+            while (prefix[i] != '\0') {
+                if (i >= len || buf[i] != prefix[i]) {
+                    return false;
+                }
+                i++;
+            }
+        }
+        return true;
+    }
+
+    public func endsWith(suffix: i8*) -> bool {
+        if (suffix == null) {
+            return false;
+        }
+        unsafe {
+            mut sLen: i64 = 0;
+            while (suffix[sLen] != '\0') {
+                sLen++;
+            }
+            if (sLen > len) {
+                return false;
+            }
+            val start = len - sLen;
+            mut i: i64 = 0;
+            while (i < sLen) {
+                if (buf[start + i] != suffix[i]) {
+                    return false;
+                }
+                i++;
+            }
+        }
+        return true;
+    }
+
+    public func indexOf(ch: i8) -> i64 {
+        unsafe {
+            mut i: i64 = 0;
+            while (i < len) {
+                if (buf[i] == ch) {
+                    return i;
+                }
+                i++;
+            }
+        }
+        return -1;
+    }
+
+    public func contains(ch: i8) -> bool {
+        return this.indexOf(ch) != -1;
+    }
+
+    public func concat(other: String) -> String {
+        if (other == null || other.len == 0) {
+            return this.slice(0, len);
+        }
+        val newLen = len + other.len;
+        mut out: i8* = null;
+        unsafe {
+            out = __bify_raw_alloc(newLen + 1);
+            if (len > 0) {
+                memcpy(out, buf, len);
+            }
+            memcpy(out + len, other.buf, other.len);
+            out[newLen] = '\0';
+        }
+        return new String(out, true);
+    }
+
+    public func slice(start: i64, end: i64) -> String {
+        if (start < 0 || end < start || end > len) {
+            std.panic("string slice out of bounds");
+            return new String("", false);
+        }
+        val newLen = end - start;
+        if (newLen == 0) {
+            return new String("", false);
+        }
+        mut out: i8* = null;
+        unsafe {
+            out = __bify_raw_alloc(newLen + 1);
+            memcpy(out, buf + start, newLen);
+            out[newLen] = '\0';
+        }
+        return new String(out, true);
+    }
+
+    public func trim() -> String {
+        mut start: i64 = 0;
+        mut end: i64 = len;
+        unsafe {
+            while (start < end && (buf[start] == ' ' || buf[start] == '\t' || buf[start] == '\r' || buf[start] == '\n')) {
+                start++;
+            }
+            while (end > start && (buf[end - 1] == ' ' || buf[end - 1] == '\t' || buf[end - 1] == '\r' || buf[end - 1] == '\n')) {
+                end--;
+            }
+        }
+        return this.slice(start, end);
+    }
+}
+
+public class StringBuilder{
+    private mut msg:i8*;
+    private mut cursor:i8*;
+    private mut cap:i64;
+    private mut formatPos:i64 = 0;
+    private mut len:i64;
+    private mut outLen:i64 = 0;
+    public constructor(msg:i8*){
+        if (msg == null){
+            std.panic("format msg cannot be null");
+        }
+        this.msg = msg;
+        unsafe{
+           val count = this.count(msg);
+           if (count == 0){
+                cap = 1;
+           }  
+           else{
+                cap = count * 2;
+           }
+           cursor = __bify_raw_alloc(cap);
+           len = count; 
+        }
+    }
+    public destructor(){
+        unsafe{
+            if (cursor != null){
+                __bify_raw_free(cursor);
+            }
+        }
+    }
+    public unsafe func count(str:i8*)->i64{
+        mut i = 0;
+        while (str[i] != 0){
+            i++;
+        }
+        return i;
+    }
+    private unsafe func ensureCapacity(required:i64){
+       if (this.outLen + required + 1 <= cap){
+           return; 
+       } 
+       mut newCap = cap;
+       while (newCap < this.outLen + required + 1){
+            newCap *= 2;
+       }
+       cap = newCap;
+       cursor = realloc(cursor, newCap);
+    }
+    private unsafe func putNext(p: i8*) {
+        val argLen = this.count(p);
+        val beforePos = formatPos;
+    
+        while (formatPos < this.len && msg[formatPos] != '{') {
+            formatPos++;
+        }
+        if (formatPos >= this.len) {
+            std.panic("cant find arg place");
+            return;
+        }
+    
+        val chunkLen = formatPos - beforePos;
+        this.ensureCapacity(chunkLen + argLen);
+    
+        if (chunkLen > 0) {
+            memcpy(cursor + outLen, msg + beforePos, chunkLen);
+            outLen += chunkLen;
+        }
+        if (argLen > 0) {
+            memcpy(cursor + outLen, p, argLen);
+            outLen += argLen;
+        }
+    
+        formatPos += 2;
+    }
+    public func i(arg:i64)->StringBuilder{
+        val s = cast.intToString(arg);
+        unsafe{
+            this.putNext(s.cstr());
+        }
+        return this;
+    }
+    public func u(arg:u64)->StringBuilder{
+        val s = cast.uintToString(arg);
+        unsafe{
+            this.putNext(s.cstr());
+        }
+        return this;
+    }
+    public func f(arg:double, decimals:i32 = 6)->StringBuilder{
+        val s = cast.floatToString(arg, decimals);
+        unsafe{
+            this.putNext(s.cstr());
+        }
+        return this;
+    }
+    public func b(arg:bool)->StringBuilder{
+        val s = cast.boolToString(arg);
+        unsafe{
+            this.putNext(s.cstr());
+        }
+        return this;
+    }
+    public func c(arg:i8)->StringBuilder{
+        val s = cast.charToString(arg);
+        unsafe{
+            this.putNext(s.cstr());
+        }
+        return this;
+    }
+    public func str(arg:i8*)->StringBuilder{
+        if (arg == null){
+            std.panic("str arg cannot be null");
+        }
+        unsafe{
+            this.putNext(arg);
+        }
+        return this;
+    }
+    public func s(arg:String)->StringBuilder{
+        if (arg == null){
+            std.panic("str arg cannot be null");
+        }
+        unsafe{
+            this.putNext(arg.cstr());
+        }
+        return this;
+    }
+    public func finish()->String{
+        unsafe{
+            val rest = this.len - formatPos;
+            if (rest > 0){
+                this.ensureCapacity(rest);
+                memcpy(cursor + outLen, msg + formatPos, rest);
+                outLen += rest;
+                formatPos = this.len;
+            }
+            cursor[outLen] = '\0';
+        }
+        val res = new String(cursor, true);
+        cursor = null;
+        return res;
+    }
+    
+}
+public func format(msg:i8*)->StringBuilder{
+    return new StringBuilder(msg);
+}

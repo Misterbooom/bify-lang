@@ -186,7 +186,7 @@ public class RefTests : BifyTestBase
             setVal(ref a);
             addFive(ref a);
             incOne(ref a);
-            printf("%d\n", a);
+            println(a);
             return 0;
         }
         """, "48");
@@ -207,7 +207,7 @@ public class RefTests : BifyTestBase
         func main() -> i32 {
             val a: i32 = 10;
             mut b: i32 = 7;
-            printf("%d %d\n", readConst(ref a), readMut(ref b));
+            println(readConst(ref a), " ", readMut(ref b));
             return 0;
         }
         """, "11 14");
@@ -228,7 +228,7 @@ public class RefTests : BifyTestBase
         func main() -> i32 {
             mut a: i32 = 1;
             outer(ref a);
-            printf("%d\n", a);
+            println(a);
             return 0;
         }
         """, "123");
@@ -250,7 +250,7 @@ public class RefTests : BifyTestBase
         func main() -> i32 {
             mut p: Point = new Point(x: 5, y: 8);
             bump(ref p.x);
-            printf("%d %d\n", p.x, p.y);
+            println(p.x, " ", p.y);
             return 0;
         }
         """, "15 8");

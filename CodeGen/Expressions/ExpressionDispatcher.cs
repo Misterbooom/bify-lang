@@ -1,8 +1,10 @@
+using System;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.Exceptions;
+using BifyLang.Lexer;
 
 namespace BifyLang.CodeGen.Expressions;
 
@@ -21,7 +23,7 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             AstInteger integer => LiteralGen.EmitInteger(_ctx, integer, expectedType),
             AstFloat floatNode => LiteralGen.EmitFloat(_ctx, floatNode),
             AstBoolean boolean => LiteralGen.EmitBool(_ctx, boolean),
-            AstString str => LiteralGen.EmitString(_ctx, (string)str.Value),
+            AstString str => LiteralGen.EmitString(_ctx, (string)str.Value, str.Token.Type == TokenType.CHAR),
             AstNull nullNode => LiteralGen.EmitNull(_ctx, nullNode),
             AstIdentifier identifier => IdentifierGen.EmitIdentifier(_ctx, identifier),
             AstBinaryOp binaryOp => BinaryOpGen.EmitBinaryOp(_ctx, this, binaryOp),

@@ -49,7 +49,7 @@ public class ExternLinkTests
 
             func main() -> i32 {
                 unsafe {
-                    printf("%d\n", ext_add(19, 23));
+                    println(ext_add(19, 23));
                 }
                 return 0;
             }
@@ -202,7 +202,7 @@ public class ExternLinkTests
                     val chain = new types.Chain(head: head);
                     val a = sum_chain(ref chain);
                     val b = sub.evalSub(chain);
-                    printf("%d %d\n", a, b);
+                    println(a, " ", b);
                 }
                 return 0;
             }

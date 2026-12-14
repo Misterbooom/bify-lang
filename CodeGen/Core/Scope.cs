@@ -31,6 +31,8 @@ public class Scope(Scope? parent = null)
     public Scope? Parent { get; } = parent;
 
     public bool IsDestructor = parent?.IsDestructor ?? false;
+    public bool IsConstructor = parent?.IsConstructor ?? false;
+    public bool AllowBaseCall = false;
     public string FunctionName = parent?.FunctionName ?? "";
 
     public bool IsUnsafe =  parent?.IsUnsafe ?? false;

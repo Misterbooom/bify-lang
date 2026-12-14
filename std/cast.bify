@@ -1,0 +1,192 @@
+import "str";
+private extern func __bify_raw_alloc(size: i64) -> i8*;
+private extern func snprintf(buf: i8*, size: i64, fmt: i8*, ...) -> i32;
+private extern func strtod(s: i8*, end: ptr) -> double;
+public func intToString(value: i64) -> str.String {
+    if (value == 0) {
+        return new str.String("0", false);
+    }
+
+    val isNeg = value < 0;
+    mut tmp = value;
+    mut len: i64 = 0;
+
+    while (tmp != 0) {
+        tmp = tmp / 10;
+        len++;
+    }
+    if (isNeg) {
+        len++;
+    }
+
+    mut buf: i8* = null;
+    unsafe {
+        buf = __bify_raw_alloc(len + 1);
+        buf[len] = 0 as i8;
+
+        mut n = value;
+        mut pos = len;
+        while (n != 0) {
+            pos--;
+            mut digit = n % 10;
+            if (digit < 0) {
+                digit = -digit;
+            }
+            buf[pos] = (48 + digit) as i8;
+            n = n / 10;
+        }
+
+        if (isNeg) {
+            buf[0] = 45 as i8;
+        }
+    }
+
+    return new str.String(buf, true);
+}
+
+public func uintToString(value: u64) -> str.String {
+    val zero: u64 = 0;
+    val ten: u64 = 10;
+
+    if (value == zero) {
+        return new str.String("0", false);
+    }
+
+    mut tmp: u64 = value;
+    mut len: i64 = 0;
+
+    while (tmp != zero) {
+        tmp = tmp / ten;
+        len++;
+    }
+
+    mut buf: i8* = null;
+    unsafe {
+        buf = __bify_raw_alloc(len + 1);
+        buf[len] = '\0';
+
+        mut n: u64 = value;
+        mut i = len;
+        while (n != zero) {
+            i--;
+            val d = (n % ten) as i8;
+            buf[i] = '0' + d;
+            n = n / ten;
+        }
+    }
+
+    return new str.String(buf, true);
+}
+
+public func floatToString(value: double, decimals: i32 = 6) -> str.String {
+    mut buf: i8* = null;
+    unsafe {
+        val len: i64 = snprintf(null, 0, "%.*f", decimals, value);
+        buf = __bify_raw_alloc(len + 1);
+        snprintf(buf, len + 1, "%.*f", decimals, value);
+    }
+    return new str.String(buf, true);
+}
+
+public func boolToString(value: bool) -> str.String {
+    if (value) {
+        return new str.String("true", false);
+    }
+    return new str.String("false", false);
+}
+
+public func charToString(value: i8) -> str.String {
+    mut buf: i8* = null;
+    unsafe {
+        buf = __bify_raw_alloc(2);
+        buf[0] = value;
+        buf[1] = '\0';
+    }
+    return new str.String(buf, true);
+}
+
+public func stringToInt(s: i8*) -> i64 {
+    if (s == null) {
+        return 0;
+    }
+
+    mut i: i64 = 0;
+    mut res: i64 = 0;
+    mut neg = false;
+
+    unsafe {
+        while (s[i] == ' ' || s[i] == '\t') {
+            i++;
+        }
+        if (s[i] == '-') {
+            neg = true;
+            i++;
+        } else if (s[i] == '+') {
+            i++;
+        }
+        while (s[i] >= '0' && s[i] <= '9') {
+            val d: i64 = s[i] - '0';
+            res = res * 10 + d;
+            i++;
+        }
+    }
+
+    if (neg) {
+        return -res;
+    }
+    return res;
+}
+
+public func stringToUint(s: i8*) -> u64 {
+    val ten: u64 = 10;
+
+    if (s == null) {
+        return 0;
+    }
+
+    mut i: i64 = 0;
+    mut res: u64 = 0;
+
+    unsafe {
+        while (s[i] == ' ' || s[i] == '\t') {
+            i++;
+        }
+        if (s[i] == '+') {
+            i++;
+        }
+        while (s[i] >= '0' && s[i] <= '9') {
+            val d = (s[i] - '0') as u64;
+            res = res * ten + d;
+            i++;
+        }
+    }
+
+    return res;
+}
+
+public func stringToFloat(s: i8*) -> double {
+    if (s == null) {
+        return 0.0;
+    }
+
+    unsafe {
+        return strtod(s, null);
+    }
+}
+
+public func stringToBool(s: i8*) -> bool {
+    if (s == null) {
+        return false;
+    }
+
+    unsafe {
+        if (s == "true") {
+            return true;
+        }
+        if (s == "false") {
+            return true;
+        }
+    }
+
+    return false;
+}

@@ -18,7 +18,7 @@ public class ModuleCodeGenTests : BifyTestBase
             File.WriteAllText(moduleFile, """
             public class Greeter {
                 public func greet() {
-                    printf("Hello from module");
+                    print("Hello from module");
                 }
             }
             """);
@@ -79,7 +79,7 @@ public class ModuleCodeGenTests : BifyTestBase
             File.WriteAllText(mainFile, """
             import "./math.bify";
             func main() {
-                printf("%d", math.addTwo(40));
+                print(math.addTwo(40));
             }
             """);
 

@@ -85,7 +85,7 @@ public class ArrayCodeGenTests : BifyTestBase
         func main() {
             val empty: i32[] = [];
             val inferred = [10, 20, 30];
-            printf("ok\n");
+            println("ok");
         }
         """;
 
@@ -144,13 +144,13 @@ public class ArrayCodeGenTests : BifyTestBase
                 this.id = id;
             }
             destructor() {
-                printf("drop:%d\n", this.id);
+                println("drop:", this.id);
             }
         }
         func main() {
             val a: Item = new Item(1);
             val arr: Item[] = [a, new Item(2)];
-            printf("end\n");
+            println("end");
         }
         """;
 
@@ -167,13 +167,13 @@ public class ArrayCodeGenTests : BifyTestBase
                 this.id = id;
             }
             destructor() {
-                printf("drop:%d\n", this.id);
+                println("drop:", this.id);
             }
         }
         func main() {
             mut arr: Item[] = [new Item(1), new Item(2)];
             arr[0] = new Item(3);
-            printf("after\n");
+            println("after");
         }
         """;
 
@@ -187,7 +187,7 @@ public class ArrayCodeGenTests : BifyTestBase
         func main() {
             mut arr: i32[] = [1, 2, 3];
             arr[1] = 42;
-            printf("ok\n");
+            println("ok");
         }
         """;
 
@@ -219,12 +219,12 @@ public class ArrayCodeGenTests : BifyTestBase
                 this.id = id;
             }
             destructor() {
-                printf("drop:%d\n", this.id);
+                println("drop:", this.id);
             }
         }
         func main() {
             val nested: Item[][] = [[new Item(1), new Item(2)], [new Item(3)]];
-            printf("end\n");
+            println("end");
         }
         """;
 
@@ -292,7 +292,7 @@ public class ArrayCodeGenTests : BifyTestBase
         func main() {
             val arr: i32[] = [10, 20, 30];
             val empty: i32[] = [];
-            printf("%d,%d,%d,%d\n", arr.len, arr.cap, empty.len, empty.cap);
+            println(arr.len, ",", arr.cap, ",", empty.len, ",", empty.cap);
         }
         """;
 
@@ -342,7 +342,7 @@ public class ArrayCodeGenTests : BifyTestBase
             val u2: u32 = u;
             val gt: bool = u2 > (100 as u32);
             val narrowed: i8 = d as i8;
-            printf("%d,%u,%d,%d\n", d as i32, u2, gt as i32, narrowed as i32);
+            println(d as i32, ",", u2 as i32, ",", gt as i32, ",", narrowed as i32);
         }
         """;
 
@@ -412,7 +412,7 @@ public class ArrayCodeGenTests : BifyTestBase
             arr.add(30);
             arr.add(40);
             arr.add(50);
-            printf("%d,%d,%d,%d,%d\n", arr[0], arr[1], arr[2], arr[3], arr[4]);
+            println(arr[0], ",", arr[1], ",", arr[2], ",", arr[3], ",", arr[4]);
         }
         """;
 
@@ -429,7 +429,7 @@ public class ArrayCodeGenTests : BifyTestBase
                 this.id = id;
             }
             destructor() {
-                printf("drop:%d\n", this.id);
+                println("drop:", this.id);
             }
         }
         func main() {
@@ -437,7 +437,7 @@ public class ArrayCodeGenTests : BifyTestBase
             arr.add(new Item(1));
             arr.add(new Item(2));
             arr.add(new Item(3));
-            printf("end:%d\n", arr[2].id);
+            println("end:", arr[2].id);
         }
         """;
 
@@ -453,7 +453,7 @@ public class ArrayCodeGenTests : BifyTestBase
             arr.insert(0, 10);
             arr.insert(2, 30);
             arr.insert(4, 50);
-            printf("%d,%d,%d,%d,%d\n", arr[0], arr[1], arr[2], arr[3], arr[4]);
+            println(arr[0], ",", arr[1], ",", arr[2], ",", arr[3], ",", arr[4]);
         }
         """;
 
@@ -470,13 +470,13 @@ public class ArrayCodeGenTests : BifyTestBase
                 this.id = id;
             }
             destructor() {
-                printf("drop:%d\n", this.id);
+                println("drop:", this.id);
             }
         }
         func main() {
             mut arr: Item[] = [new Item(1), new Item(2), new Item(3)];
             arr.remove(1);
-            printf("rem:%d,%d\n", arr[0].id, arr[1].id);
+            println("rem:", arr[0].id, ",", arr[1].id);
         }
         """;
 
@@ -493,7 +493,7 @@ public class ArrayCodeGenTests : BifyTestBase
                 this.id = id;
             }
             destructor() {
-                printf("drop:%d\n", this.id);
+                println("drop:", this.id);
             }
         }
         func main() {
@@ -501,11 +501,11 @@ public class ArrayCodeGenTests : BifyTestBase
             val mid = nums.slice(1, 3);
             mut empty = nums.slice(2, 2);
             empty.add(99);
-            printf("%d,%d,%d\n", mid[0], mid[1], empty[0]);
+            println(mid[0], ",", mid[1], ",", empty[0]);
 
             val items: Item[] = [new Item(1), new Item(2), new Item(3)];
             val sub = items.slice(1, 3);
-            printf("sub:%d,%d\n", sub[0].id, sub[1].id);
+            println("sub:", sub[0].id, ",", sub[1].id);
         }
         """;
 

@@ -44,13 +44,13 @@ public class ArcLeakTests : BifyTestBase
 
         func main() -> i32 {
             unsafe {
-                printf("%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                print(gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 if (true) {
                     val a: Box = new Box(1);
                     val b: Box = new Box(2);
-                    printf("%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print(gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
-                printf("%lld,%lld\n", gc_getLiveObjects(), gc_getLiveBlocks());
+                println(gc_getLiveObjects(), ",", gc_getLiveBlocks());
             }
             return 0;
         }
@@ -68,7 +68,7 @@ public class ArcLeakTests : BifyTestBase
             public constructor(id: i32) { this.id = id; }
             public destructor() {
                 unsafe {
-                    printf("dtor:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print("dtor:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
             }
         }
@@ -79,15 +79,15 @@ public class ArcLeakTests : BifyTestBase
                 val n: Node = new Node(7);
                 w = n;
                 unsafe {
-                    printf("alive:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print("alive:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
             }
             unsafe {
-                printf("weak:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                print("weak:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
             }
             w = null;
             unsafe {
-                printf("freed:%lld,%lld\n", gc_getLiveObjects(), gc_getLiveBlocks());
+                println("freed:", gc_getLiveObjects(), ",", gc_getLiveBlocks());
             }
             return 0;
         }
@@ -111,33 +111,33 @@ public class ArcLeakTests : BifyTestBase
                 mut nums: i32[] = [1, 2];
                 weakArr = nums;
                 unsafe {
-                    printf("arr:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print("arr:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
                 nums.add(3);
                 nums.add(4);
                 nums.add(5);
                 val emptySlice: i32[] = nums.slice(2, 2);
                 unsafe {
-                    printf("emptySlice:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print("emptySlice:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
                 emptySlice.add(99);
                 unsafe {
-                    printf("grownSlice:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print("grownSlice:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
                 mut items: Item[] = [new Item(1), new Item(2)];
                 items.add(new Item(3));
                 items.remove(1);
                 val subItems: Item[] = items.slice(0, 2);
                 unsafe {
-                    printf("items:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                    print("items:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
                 }
             }
             unsafe {
-                printf("afterScope:%lld,%lld;", gc_getLiveObjects(), gc_getLiveBlocks());
+                print("afterScope:", gc_getLiveObjects(), ",", gc_getLiveBlocks(), ";");
             }
             weakArr = null;
             unsafe {
-                printf("final:%lld,%lld\n", gc_getLiveObjects(), gc_getLiveBlocks());
+                println("final:", gc_getLiveObjects(), ",", gc_getLiveBlocks());
             }
             return 0;
         }
@@ -172,7 +172,7 @@ public class ArcLeakTests : BifyTestBase
             val b: Node = new Node();
             a.next = b;
             b.next = a;
-            printf("done\n");
+            println("done");
             return 0;
         }
         """;
@@ -196,7 +196,7 @@ public class ArcLeakTests : BifyTestBase
             val b: Node = new Node();
             a.next = b;
             b.next = a;
-            printf("normal\n");
+            println("normal");
             return 0;
         }
         """;
@@ -322,7 +322,7 @@ public class ArcLeakTests : BifyTestBase
             val p: Parent = new Parent();
             val c: Child = new Child(p);
             p.child = c;
-            printf("ok\n");
+            println("ok");
             return 0;
         }
         """;
@@ -348,7 +348,7 @@ public class ArcLeakTests : BifyTestBase
         }
 
         func main() -> i32 {
-            printf("%d,%d\n", Registry.single.id, Registry.list[1].id);
+            println(Registry.single.id, ",", Registry.list[1].id);
             return 0;
         }
         """;
@@ -374,7 +374,7 @@ public class ArcLeakTests : BifyTestBase
 
         func main() -> i32 {
             val live: Box = new Box(42);
-            printf("buffered-null");
+            print("buffered-null");
             val nilBox: Box = null;
             return nilBox.x + live.x;
         }
@@ -398,7 +398,7 @@ public class ArcLeakTests : BifyTestBase
 
         func main() -> i32 {
             val live: Box = new Box(10);
-            printf("buffered-div0");
+            print("buffered-div0");
             val zero: i32 = 0;
             return live.x / zero;
         }
@@ -417,7 +417,7 @@ public class ArcLeakTests : BifyTestBase
         string code = """
         func main() -> i32 {
             val arr: i32[] = [1, 2, 3];
-            printf("buffered-oob");
+            print("buffered-oob");
             return arr[10];
         }
         """;
@@ -435,7 +435,7 @@ public class ArcLeakTests : BifyTestBase
         string code = """
         func main() -> i32 {
             val arr: i32[] = [1, 2, 3];
-            printf("buffered-slice");
+            print("buffered-slice");
             val bad: i32[] = arr.slice(0, 10);
             return bad[0];
         }

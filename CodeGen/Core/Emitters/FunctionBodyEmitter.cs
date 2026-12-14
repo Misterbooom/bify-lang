@@ -43,12 +43,15 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
             _ctx.CurrentScope.IsUnsafe = callableType.IsUnsafe;
             BindParameters(function, callableType, declaringClass, isStatic);
             _ctx.CurrentScope.IsDestructor = isDestructor;
+            bool hasBaseCall = isConstructor && HasBaseCall(body as AstBlock);
+            _ctx.CurrentScope.IsConstructor = isConstructor;
+            _ctx.CurrentScope.AllowBaseCall = hasBaseCall;
             if (isConstructor && declaringClass != null)
             {
                 if (!_ctx.CurrentScope.TryLookup("this", out var thisSym))
                     throw new InvalidOperationException("ThisSym fucked up.");
                 var loaded = _ctx.Builder.BuildLoad2(thisSym.Type.Type, thisSym.Pointer, "this_loaded");
-                InstanceBuilder.InitFields(_ctx, declaringClass, loaded);
+                InstanceBuilder.InitFields(_ctx, declaringClass, loaded, hasBaseCall);
             }
 
             if (body is AstBlock block)
@@ -159,5 +162,14 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
 
             _ctx.CurrentScope.Define(param.Name, alloca, param.Type, param.IsConst);
         }
+    }
+
+    private static bool HasBaseCall(AstBlock? block)
+    {
+        if (block == null || block.ChildNodes.Count == 0)
+            return false;
+
+        var first = block.ChildNodes[0] is AstLine line ? line.Child : block.ChildNodes[0];
+        return first is AstCall { CallableName: AstIdentifier { Name: "base" } };
     }
 }

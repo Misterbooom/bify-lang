@@ -217,7 +217,6 @@ public static class TypeCaster
         {
             return ctx.Fail<TypedValue>("pointer casts require unsafe context.", DiagnosticKind.CAST);
         }
-
         var result = new TypedValue(value.Value, targetType, value.IsWeak);
         return result;
     }

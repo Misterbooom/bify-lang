@@ -29,7 +29,7 @@ public partial class ArcAndCodeGenTests
         func main() {
             val d: Dummy = new Dummy();
             {{discardStmt}}
-            printf("marker");
+            print("marker");
         }
         """;
         var ir = CompileToIr(code);

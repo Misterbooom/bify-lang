@@ -115,7 +115,7 @@ public class BifyType
 
     public static BifyType CreateRawPointer(CodeGenContext ctx)
     {
-        return new RawPointerType(CreateVoid(ctx), LLVMTypeRef.CreatePointer(ctx.Context.VoidType, 0));
+        return new RawPointerType(CreateI8(ctx), LLVMTypeRef.CreatePointer(ctx.Context.VoidType, 0));
     }
     public override int GetHashCode() =>
         Name.GetHashCode();
