@@ -181,11 +181,11 @@
     "types": {
       "patterns": [
         {
-          "name": "support.type.primitive.bify",
+          "name": "storage.type.primitive.bify",
           "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|float|double|bool|void|string|ptr)\\b"
         },
         {
-          "name": "support.class.bify",
+          "name": "entity.name.type.class.bify",
           "match": "\\b[A-Z][a-zA-Z0-9_]*\\b"
         }
       ]
@@ -195,7 +195,7 @@
         {
           "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
           "captures": {
-            "1": { "name": "support.function.bify" }
+            "1": { "name": "entity.name.function.call.bify" }
           }
         }
       ]

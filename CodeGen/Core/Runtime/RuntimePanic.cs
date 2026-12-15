@@ -13,6 +13,7 @@ public class RuntimePanic(CodeGenContext ctx)
     private readonly CodeGenContext _ctx = ctx;
     private readonly Dictionary<string, LLVMValueRef> _messageGlobals = new();
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _panic;
+    private LLVMValueRef _currentLineGlobal;
 
     private LLVMTypeRef VoidPtrType => LLVMTypeRef.CreatePointer(_ctx.Context.Int8Type, 0);
 
@@ -22,6 +23,22 @@ public class RuntimePanic(CodeGenContext ctx)
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
         var funcVal = _ctx.Module.AddFunction("__bify_panic", funcType);
         _panic = (funcType, funcVal);
+
+        _currentLineGlobal = _ctx.Module.AddGlobal(_ctx.Context.Int32Type, "__bify_current_line");
+        _currentLineGlobal.Linkage = LLVMLinkage.LLVMExternalLinkage;
+    }
+
+    public void EmitSetCurrentLine(int line)
+    {
+        if (line <= 0 || _currentLineGlobal.Handle == IntPtr.Zero)
+            return;
+
+        var currentBlock = _ctx.Builder.InsertBlock;
+        if (currentBlock.Handle == IntPtr.Zero || currentBlock.Terminator.Handle != IntPtr.Zero)
+            return;
+
+        var lineVal = LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, unchecked((ulong)(uint)line), true);
+        _ctx.Builder.BuildStore(lineVal, _currentLineGlobal);
     }
 
     public void EmitPanic(string message, int line)

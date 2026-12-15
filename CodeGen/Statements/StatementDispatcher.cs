@@ -46,6 +46,7 @@ public class StatementDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             return;
 
         _ctx.CurrentLine = node.LineNumber;
+        _ctx.RuntimePanic.EmitSetCurrentLine(node.LineNumber);
 
         switch (node)
         {

@@ -138,7 +138,7 @@ public class TextMateGrammarTests : BifyTestBase
                 Assert.That(modifierRegex.IsMatch(mod), Is.True, $"Modifier '{mod}' missing from storage.modifier.bify.");
 
             foreach (string primitive in expectedPrimitives)
-                Assert.That(primitiveRegex.IsMatch(primitive), Is.True, $"Primitive type '{primitive}' missing from support.type.primitive.bify.");
+                Assert.That(primitiveRegex.IsMatch(primitive), Is.True, $"Primitive type '{primitive}' missing from storage.type.primitive.bify.");
         });
     }
 

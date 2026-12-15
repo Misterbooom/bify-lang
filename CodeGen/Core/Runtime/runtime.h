@@ -24,6 +24,7 @@ typedef struct StackFrame
 
 } StackFrame;
 
+extern int __bify_current_line;
 void __bify_writeLine(int space, const char *file, int targetLine);
 void __bify_panic(const char *message, int line);
 void __bify_pushFrame(int line, const char *file);
@@ -38,7 +39,7 @@ int64_t gc_getLiveBlocks(void);
 void __bify_printStackTrace();
 void* __bify_raw_alloc(size_t size);
 void __bify_raw_free(void* ptr);
-void __bify_array_grow(ArrayReference *array);
+void __bify_array_grow(ArrayReference *array, int line);
 void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line);
 void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int isArc, int line);
 void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int line);

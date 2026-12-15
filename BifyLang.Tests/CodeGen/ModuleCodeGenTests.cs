@@ -131,4 +131,51 @@ public class ModuleCodeGenTests : BifyTestBase
                 Directory.Delete(tempDir, true);
         }
     }
+
+    [Test]
+    public void ImportStdModule_FromExternalDirectory_ResolvesAndExecutes()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string mainFile = Path.Combine(tempDir, "main.bify");
+            File.WriteAllText(mainFile, """
+            import "std/str";
+            import "std/cast";
+
+            func main() -> i32 {
+                val msg = str.format("n={}").i(42).finish();
+                println(msg.cstr(), " ", cast.stringToInt("7"));
+                return 0;
+            }
+            """);
+
+            string outFile = Path.Combine(tempDir, "main.out");
+            CompilationHelper.CompileFile(mainFile, outFile, CompilerFlags.NONE);
+            Assert.That(File.Exists(outFile), Is.True);
+
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = outFile,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                Environment = { ["BIFY_LEAK_CHECK"] = "1" }
+            });
+            Assert.That(process, Is.Not.Null);
+            string stdout = process!.StandardOutput.ReadToEnd();
+            string stderr = process.StandardError.ReadToEnd();
+            process.WaitForExit(5000);
+
+            Assert.That(process.ExitCode, Is.EqualTo(0), $"Stderr: {stderr}");
+            Assert.That(stdout.Trim(), Is.EqualTo("n=42 7"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, true);
+        }
+    }
 }

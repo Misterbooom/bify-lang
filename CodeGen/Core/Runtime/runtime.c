@@ -39,6 +39,7 @@ static int top = -1;
 
 static int64_t gc_live_objects = 0;
 static int64_t gc_live_blocks = 0;
+int __bify_current_line = 0;
 
 int64_t gc_getLiveObjects(void) { return gc_live_objects; }
 
@@ -117,6 +118,9 @@ void __bify_popFrame() {
 }
 
 void __bify_panic(const char *message, int line) {
+    if (line <= 0 && __bify_current_line > 0) {
+        line = __bify_current_line;
+    }
     fprintf(stderr, "\x1B[31mPanic at line %d: %s\x1B[0m\n", line, message);
     fflush(NULL);
     _exit(1);
@@ -125,7 +129,7 @@ void __bify_panic(const char *message, int line) {
 void *__bify_gc_alloc(size_t size, void *vtable) {
     ArcReference *ref = calloc(1, size);
     if (ref == NULL) {
-        __bify_panic("Out of memory during __bify_gc_alloc", __LINE__);
+        __bify_panic("Out of memory during __bify_gc_alloc", __bify_current_line);
     }
 
     ref->vtable = (void **)vtable;
@@ -143,7 +147,7 @@ void __bify_gc_retainStrong(void *ptr) {
 
     ArcReference *ref = (ArcReference *)ptr;
     if (ref->strong_count == 0) {
-        __bify_panic("ARC Use-After-Free: __bify_gc_retainStrong called on dead object!", __LINE__);
+        __bify_panic("ARC Use-After-Free: __bify_gc_retainStrong called on dead object!", __bify_current_line);
     }
     ref->strong_count++;
 }
@@ -162,7 +166,7 @@ void __bify_gc_releaseWeak(void *ptr) {
 
     ArcReference *ref = (ArcReference *)ptr;
     if (ref->weak_count == 0) {
-        __bify_panic("ARC Double Free: __bify_gc_releaseWeak underflow!", __LINE__);
+        __bify_panic("ARC Double Free: __bify_gc_releaseWeak underflow!", __bify_current_line);
     }
 
     ref->weak_count--;
@@ -178,7 +182,7 @@ void __bify_gc_releaseStrong(void *ptr) {
 
     ArcReference *ref = (ArcReference *)ptr;
     if (ref->strong_count == 0) {
-        __bify_panic("ARC Double Free: __bify_gc_releaseStrong called on dead object!", __LINE__);
+        __bify_panic("ARC Double Free: __bify_gc_releaseStrong called on dead object!", __bify_current_line);
     }
 
     ref->strong_count--;
@@ -211,7 +215,7 @@ void *__bify_raw_alloc(size_t size) {
     }
     void *ptr = malloc(size);
     if (ptr == NULL) {
-        __bify_panic("Out of memory during __bify_raw_alloc", __LINE__);
+        __bify_panic("Out of memory during __bify_raw_alloc", __bify_current_line);
     }
     gc_live_blocks++;
     return ptr;
@@ -224,26 +228,26 @@ void __bify_raw_free(void *ptr) {
     gc_live_blocks--;
     free(ptr);
 }
-void __bify_array_grow(ArrayReference *array) {
+void __bify_array_grow(ArrayReference *array, int line) {
     if (array->len < array->cap) {
         return;
     }
 
     if (array->cap > SIZE_MAX / 2) {
-        __bify_panic("array capacity overflow", __LINE__);
+        __bify_panic("array capacity overflow", line);
     }
 
     size_t newCap = array->cap == 0 ? 2 : array->cap * 2;
 
     if (newCap > SIZE_MAX / array->element_size) {
-        __bify_panic("array allocation overflow", __LINE__);
+        __bify_panic("array allocation overflow", line);
     }
 
     int wasNull = (array->data == NULL);
     void *newData = realloc(array->data, newCap * array->element_size);
 
     if (newData == NULL) {
-        __bify_panic("out of memory during __bify_array_grow", __LINE__);
+        __bify_panic("out of memory during __bify_array_grow", line);
     }
 
     if (wasNull) {
@@ -264,7 +268,7 @@ void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line)
     if (isArc && *(void **)itemPtr != NULL) {
         __bify_gc_retainStrong(*(void **)itemPtr);
     }
-    __bify_array_grow(array);
+    __bify_array_grow(array, line);
     memcpy(ARRAY_SLOT_PTR(array, array->len), itemPtr, array->element_size);
     array->len++;
 }
@@ -282,7 +286,7 @@ void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int
     if (isArc && *(void **)itemPtr != NULL) {
         __bify_gc_retainStrong(*(void **)itemPtr);
     }
-    __bify_array_grow(array);
+    __bify_array_grow(array, line);
     if (index < array->len) {
         memmove(ARRAY_SLOT_PTR(array, index + 1), ARRAY_SLOT_PTR(array, index),
                 (array->len - index) * array->element_size);

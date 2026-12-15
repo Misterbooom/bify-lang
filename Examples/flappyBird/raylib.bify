@@ -1,0 +1,281 @@
+import "std/str";
+
+private extern func InitWindow(width: i32, height: i32, title: i8*);
+private extern func CloseWindow();
+private extern func WindowShouldClose() -> bool;
+private extern func SetTargetFPS(fps: i32);
+private extern func GetFrameTime() -> float;
+private extern func GetFPS() -> i32;
+
+private extern func BeginDrawing();
+private extern func EndDrawing();
+private extern func ClearBackground(c: Color);
+
+private extern func DrawText(text: i8*, posX: i32, posY: i32, fontSize: i32, c: Color);
+private extern func MeasureText(text: i8*, fontSize: i32) -> i32;
+private extern func DrawFPS(posX: i32, posY: i32);
+
+private extern func DrawRectangle(posX: i32, posY: i32, width: i32, height: i32, c: Color);
+private extern func DrawRectangleRec(rec: Rectangle, c: Color);
+private extern func DrawRectangleLines(posX: i32, posY: i32, width: i32, height: i32, c: Color);
+private extern func DrawCircle(centerX: i32, centerY: i32, radius: float, c: Color);
+private extern func DrawCircleV(center: Vector2, radius: float, c: Color);
+
+private extern func IsKeyPressed(key: i32) -> bool;
+private extern func IsKeyDown(key: i32) -> bool;
+private extern func IsMouseButtonPressed(button: i32) -> bool;
+private extern func GetMousePosition() -> Vector2;
+private extern func GetRandomValue(min: i32, max: i32) -> i32;
+
+private extern func CheckCollisionRecs(rec1: Rectangle, rec2: Rectangle) -> bool;
+private extern func CheckCollisionCircleRec(center: Vector2, radius: float, rec: Rectangle) -> bool;
+
+private extern func LoadTexture(fileName: i8*) -> Texture2D;
+private extern func UnloadTexture(texture: Texture2D);
+private extern func DrawTexture(texture: Texture2D, posX: i32, posY: i32, tint: Color);
+private extern func DrawTextureEx(texture: Texture2D, position: Vector2, rotation: float, scale: float, tint: Color);
+private extern func DrawTexturePro(texture: Texture2D, source: Rectangle, dest: Rectangle, origin: Vector2, rotation: float, tint: Color);
+
+public struct Color {
+    mut r: u8;
+    mut g: u8;
+    mut b: u8;
+    mut a: u8;
+}
+
+public struct Vector2 {
+    mut x: float;
+    mut y: float;
+}
+
+public struct Rectangle {
+    mut x: float;
+    mut y: float;
+    mut width: float;
+    mut height: float;
+}
+
+public struct Texture2D {
+    mut id: u32;
+    mut width: i32;
+    mut height: i32;
+    mut mipmaps: i32;
+    mut format: i32;
+}
+
+public func color(r: i32, g: i32, b: i32, a: i32 = 255) -> Color {
+    return new Color(r: r as u8, g: g as u8, b: b as u8, a: a as u8);
+}
+
+public func vec2(x: float, y: float) -> Vector2 {
+    return new Vector2(x: x, y: y);
+}
+
+public func rect(x: float, y: float, w: float, h: float) -> Rectangle {
+    return new Rectangle(x: x, y: y, width: w, height: h);
+}
+
+public static class Colors {
+    public static val rayWhite: Color = new Color(r: 245, g: 245, b: 245, a: 255);
+    public static val skyBlue: Color = new Color(r: 102, g: 191, b: 255, a: 255);
+    public static val darkGray: Color = new Color(r: 80, g: 80, b: 80, a: 255);
+    public static val lightGray: Color = new Color(r: 200, g: 200, b: 200, a: 255);
+    public static val green: Color = new Color(r: 0, g: 228, b: 48, a: 255);
+    public static val darkGreen: Color = new Color(r: 0, g: 117, b: 44, a: 255);
+    public static val yellow: Color = new Color(r: 253, g: 249, b: 0, a: 255);
+    public static val orange: Color = new Color(r: 255, g: 161, b: 0, a: 255);
+    public static val red: Color = new Color(r: 230, g: 41, b: 55, a: 255);
+    public static val black: Color = new Color(r: 0, g: 0, b: 0, a: 255);
+    public static val white: Color = new Color(r: 255, g: 255, b: 255, a: 255);
+}
+
+public static class Key {
+    public static val space: i32 = 32;
+    public static val escape: i32 = 256;
+    public static val enter: i32 = 257;
+    public static val r: i32 = 82;
+    public static val right: i32 = 262;
+    public static val left: i32 = 263;
+    public static val down: i32 = 264;
+    public static val up: i32 = 265;
+}
+
+public func initWindow(width: i32, height: i32, title: i8*) {
+    unsafe {
+        InitWindow(width, height, title);
+    }
+}
+
+public func closeWindow() {
+    unsafe {
+        CloseWindow();
+    }
+}
+
+public func windowShouldClose() -> bool {
+    unsafe {
+        return WindowShouldClose();
+    }
+}
+
+public func setTargetFps(fps: i32) {
+    unsafe {
+        SetTargetFPS(fps);
+    }
+}
+
+public func getFrameTime() -> float {
+    unsafe {
+        return GetFrameTime();
+    }
+}
+
+public func getFps() -> i32 {
+    unsafe {
+        return GetFPS();
+    }
+}
+
+public func beginDrawing() {
+    unsafe {
+        BeginDrawing();
+    }
+}
+
+public func endDrawing() {
+    unsafe {
+        EndDrawing();
+    }
+}
+
+public func clearBackground(c: Color) {
+    unsafe {
+        ClearBackground(c);
+    }
+}
+
+public func drawText(text: i8*, x: i32, y: i32, size: i32, c: Color) {
+    unsafe {
+        DrawText(text, x, y, size, c);
+    }
+}
+
+public func drawTextStr(text: str.String, x: i32, y: i32, size: i32, c: Color) {
+    unsafe {
+        DrawText(text.cstr(), x, y, size, c);
+    }
+}
+
+public func measureText(text: i8*, size: i32) -> i32 {
+    unsafe {
+        return MeasureText(text, size);
+    }
+}
+
+public func drawFps(x: i32, y: i32) {
+    unsafe {
+        DrawFPS(x, y);
+    }
+}
+
+public func drawRectangle(x: i32, y: i32, w: i32, h: i32, c: Color) {
+    unsafe {
+        DrawRectangle(x, y, w, h, c);
+    }
+}
+
+public func drawRectangleRec(rec: Rectangle, c: Color) {
+    unsafe {
+        DrawRectangleRec(rec, c);
+    }
+}
+
+public func drawRectangleLines(x: i32, y: i32, w: i32, h: i32, c: Color) {
+    unsafe {
+        DrawRectangleLines(x, y, w, h, c);
+    }
+}
+
+public func drawCircle(x: i32, y: i32, radius: float, c: Color) {
+    unsafe {
+        DrawCircle(x, y, radius, c);
+    }
+}
+
+public func drawCircleV(center: Vector2, radius: float, c: Color) {
+    unsafe {
+        DrawCircleV(center, radius, c);
+    }
+}
+
+public func isKeyPressed(key: i32) -> bool {
+    unsafe {
+        return IsKeyPressed(key);
+    }
+}
+
+public func isKeyDown(key: i32) -> bool {
+    unsafe {
+        return IsKeyDown(key);
+    }
+}
+
+public func isMouseButtonPressed(btn: i32) -> bool {
+    unsafe {
+        return IsMouseButtonPressed(btn);
+    }
+}
+
+public func getMousePosition() -> Vector2 {
+    unsafe {
+        return GetMousePosition();
+    }
+}
+
+public func getRandomValue(min: i32, max: i32) -> i32 {
+    unsafe {
+        return GetRandomValue(min, max);
+    }
+}
+
+public func checkCollisionRecs(a: Rectangle, b: Rectangle) -> bool {
+    unsafe {
+        return CheckCollisionRecs(a, b);
+    }
+}
+
+public func checkCollisionCircleRec(center: Vector2, radius: float, rec: Rectangle) -> bool {
+    unsafe {
+        return CheckCollisionCircleRec(center, radius, rec);
+    }
+}
+
+public func loadTexture(path: i8*) -> Texture2D {
+    unsafe {
+        return LoadTexture(path);
+    }
+}
+
+public func unloadTexture(tex: Texture2D) {
+    unsafe {
+        UnloadTexture(tex);
+    }
+}
+
+public func drawTexture(tex: Texture2D, x: i32, y: i32, tint: Color) {
+    unsafe {
+        DrawTexture(tex, x, y, tint);
+    }
+}
+
+public func drawTextureEx(tex: Texture2D, pos: Vector2, rot: float, scale: float, tint: Color) {
+    unsafe {
+        DrawTextureEx(tex, pos, rot, scale, tint);
+    }
+}
+
+public func drawTexturePro(tex: Texture2D, src: Rectangle, dst: Rectangle, origin: Vector2, rot: float, tint: Color) {
+    unsafe {
+        DrawTexturePro(tex, src, dst, origin, rot, tint);
+    }
+}
