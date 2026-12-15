@@ -15,7 +15,7 @@ public class StaticMethodTests : BifyTestBase
         string code = """
         class Logger {
             public static func ping() {
-                printf("pong");
+                print("pong");
             }
         }
         func main() -> i32 {
@@ -55,7 +55,7 @@ public class StaticMethodTests : BifyTestBase
                 this.value = v;
             }
             public destructor() {
-                printf("dtor:%d;", value);
+                print("dtor:", value, ";");
             }
             public static func read(b: Box) -> i32 {
                 return b.value;
@@ -67,7 +67,7 @@ public class StaticMethodTests : BifyTestBase
         }
         func main() -> i32 {
             val res = run();
-            printf("res:%d;", res);
+            print("res:", res, ";");
             return 0;
         }
         """;
@@ -85,7 +85,7 @@ public class StaticMethodTests : BifyTestBase
                 this.id = id;
             }
             public destructor() {
-                printf("dtor:%d;", id);
+                print("dtor:", id, ";");
             }
             public static func create(id: i32) -> Item {
                 return new Item(id);
@@ -97,7 +97,7 @@ public class StaticMethodTests : BifyTestBase
         }
         func main() -> i32 {
             val id = useFactory();
-            printf("id:%d;", id);
+            print("id:", id, ";");
             return 0;
         }
         """;

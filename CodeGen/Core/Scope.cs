@@ -31,8 +31,11 @@ public class Scope(Scope? parent = null)
     public Scope? Parent { get; } = parent;
 
     public bool IsDestructor = parent?.IsDestructor ?? false;
+    public bool IsConstructor = parent?.IsConstructor ?? false;
+    public bool AllowBaseCall = false;
     public string FunctionName = parent?.FunctionName ?? "";
 
+    public bool IsUnsafe =  parent?.IsUnsafe ?? false;
     private readonly Dictionary<string, Symbol> _symbols = new();
 
     public bool Define(string name, LLVMValueRef pointer, BifyType type, bool isConstant = false, bool isWeak = false, AccessLevel accessLevel = AccessLevel.PRIVATE)

@@ -16,3 +16,4 @@
 .ai/
 TestResults/
 ROADMAP.md
+extern_test.c

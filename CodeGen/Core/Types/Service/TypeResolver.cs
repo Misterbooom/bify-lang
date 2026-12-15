@@ -5,9 +5,11 @@ using BifyLang.CodeGen.Core.Class;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.Exceptions;
+using BifyLang.Lexer;
 using LLVMSharp;
 using LLVMSharp.Interop;
 using ArrayType = BifyLang.CodeGen.Core.Types.Data.ArrayType;
+using PointerType = BifyLang.CodeGen.Core.Types.Data.PointerType;
 
 namespace BifyLang.CodeGen.Core.Types.Service;
 
@@ -43,6 +45,7 @@ public static class TypeResolver
         {
             AstIdentifier id => TryResolveIdentifier(id.Name, ctx.ModuleContext.Name, ctx, out resolvedType),
             AstMemberAccess memberAccess => TryResolveMemberType(memberAccess, ctx, out resolvedType),
+            AstUnaryOperator {Token.Type:TokenType.POINTER} astUnaryOperator => TryResolvePointer(astUnaryOperator.Operand, ctx, out resolvedType),
             AstIndexOperator indexOp => TryResolveArray(indexOp.TargetNode, ctx, out resolvedType),
             _ => FailTryResolve(out resolvedType)
         };
@@ -143,7 +146,41 @@ public static class TypeResolver
 
         return ctx.Fail<BifyType>("invalid type expression", DiagnosticKind.UNKNOWN, memberAccess);
     }
+    public static PointerType ResolvePointer(AstNode targetNode, CodeGenContext ctx)
+    {
+        var innerType = Resolve(targetNode, ctx);
+        return GetOrCreatePointerType(innerType, ctx);
+    }
 
+    private static bool TryResolvePointer(
+        AstNode targetNode,
+        CodeGenContext ctx,
+        [NotNullWhen(true)] out BifyType? resolvedType)
+    {
+
+        if (TryResolve(targetNode, ctx, out var innerType))
+        {
+            resolvedType = GetOrCreatePointerType(innerType, ctx);
+            return true;
+        }
+
+        resolvedType = null;
+        return false;
+    }
+
+    private static PointerType GetOrCreatePointerType(BifyType innerType, CodeGenContext ctx)
+    {
+        string pointerName = $"{innerType.Name}*";
+
+        if (ctx.TypeRegistry.TryGetType(pointerName, out var existing) && existing is PointerType existingPointer)
+        {
+            return existingPointer;
+        }
+
+        var pointerType = BifyType.CreatePointer(innerType, ctx);
+        ctx.TypeRegistry.Register(pointerName,  pointerType);
+        return pointerType;
+    }
     private static bool FailTryResolve(out BifyType? resolvedType)
     {
         resolvedType = null;

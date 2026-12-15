@@ -49,9 +49,7 @@ public class StatementDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
 
         switch (node)
         {
-            case AstPoison:
-                break;
-            case AstVarDecl varDecl:
+           case AstVarDecl varDecl:
                 new VariableDeclGen(_ctx).EmitVariableDecl(varDecl);
                 break;
             case AstReturn astReturn:
@@ -86,6 +84,9 @@ public class StatementDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
                 break;
             case AstSwitch astSwitch:
                 new SwitchGen(_ctx).EmitSwitch(astSwitch);
+                break;
+            case AstUnsafe astUnsafe:
+                new  UnsafeGen(_ctx).EmitUnsafe(astUnsafe);
                 break;
             default:
                 Fail("invalid statement", DiagnosticKind.SYNTAX, node);

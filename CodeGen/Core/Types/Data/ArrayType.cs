@@ -82,19 +82,19 @@ public static class ArrayHelper
     public static ArrayType GetOrCreateArrayType(CodeGenContext ctx, BifyType itemType)
     {
         string elemName = itemType is ICompositeType comp ? comp.FullName : itemType.Name;
-        string arrayName = $"{elemName}_arr";
+        string arrayName = $"{elemName}[]";
 
         if (ctx.TypeRegistry.TryGetType(arrayName, out var existing) && existing is ArrayType existingArr)
             return existingArr;
 
-        var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);
-        var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
+        var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);  var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
         var arrayType = new ArrayType(arrayName, pointerType, structType, itemType);
         ctx.TypeRegistry.Register(arrayName, arrayType);
 
         VTable vTable = new VTable();
         VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(ctx, arrayType));
-        VTableBuilder.Build(vTable, ctx, arrayType.Name);
+        var ptrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
+        VTableBuilder.Build(vTable, ctx, arrayType.Name, LLVMValueRef.CreateConstPointerNull(ptrType));
         arrayType.VTable = vTable;
 
         RegisterFields(ctx, arrayType);
@@ -104,7 +104,7 @@ public static class ArrayHelper
 
     public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
     {
-        var lenCapType = BifyType.CreateU64(ctx);
+        var lenCapType = BifyType.CreateI64(ctx);        var rawType = BifyType.CreatePointer(arrayType.ItemType, ctx);
         arrayType.Fields["len"] = new ClassField(
             name: "len",
             type: lenCapType,
@@ -122,6 +122,15 @@ public static class ArrayHelper
             index: (int)ArrayType.CapIndex,
             flags: FieldFlags.CONST,
             declaringType: arrayType);
+        arrayType.Fields["raw"] = new ClassField(
+            name:"raw",
+            type: rawType,
+            value: null,
+            accessLevel: AccessLevel.PUBLIC,
+            index:(int)ArrayType.DataIndex,
+            flags: FieldFlags.CONST,
+            declaringType: arrayType
+            );
     }
 
     public static void RegisterMethods(CodeGenContext ctx, ArrayType arrayType)
@@ -193,7 +202,7 @@ public static class ArrayHelper
         int lineNumber = callSite.LineNumber > 0 ? callSite.LineNumber : ctx.CurrentLine;
         var line = LLVMValueRef.CreateConstInt(
             ctx.Context.Int32Type,
-            unchecked((ulong)(uint)lineNumber),
+            unchecked((uint)lineNumber),
             true);
 
         return methodName switch

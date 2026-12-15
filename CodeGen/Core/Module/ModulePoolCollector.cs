@@ -50,7 +50,10 @@ public class ModulePoolCollector(CodeGenContext ctx) : CodeGenBase(ctx)
 
                 if (!_visitedPaths.Add(fullPath))
                     continue;
-
+                if (!fullPath.EndsWith(".bify") && !fullPath.EndsWith("/"))
+                {
+                    fullPath += ".bify";
+                }
                 if (!File.Exists(fullPath))
                     Fail($"module file not found '{fullPath}'", DiagnosticKind.IMPORT, importNode);
 

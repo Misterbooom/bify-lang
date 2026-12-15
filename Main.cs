@@ -2,6 +2,7 @@
 using System;
 using System.CommandLine;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using BifyLang.CodeGen;
@@ -36,6 +37,10 @@ internal class Program
         var emitAstJsonOption = new Option<bool>("emit-ast-json", aliases: ["--emit-ast-json"]);
         var emitTokensOption = new Option<bool>("emit-tokens", aliases: ["--emit-tokens"]);
         var emitTokensJsonOption = new Option<bool>("emit-tokens-json", aliases: ["--emit-tokens-json"]);
+        var linkOption = new Option<FileInfo[]>("link", aliases: ["--link", "-l"])
+        {
+            AllowMultipleArgumentsPerToken = true
+        };
 
         var rootCommand = new RootCommand("BifyLang Compiler")
         {
@@ -45,7 +50,8 @@ internal class Program
             emitAstOption,
             emitAstJsonOption,
             emitTokensOption,
-            emitTokensJsonOption
+            emitTokensJsonOption,
+            linkOption
         };
 
         rootCommand.SetAction(result =>
@@ -63,6 +69,7 @@ internal class Program
             bool emitAstJson = result.GetValue(emitAstJsonOption);
             bool emitTokens = result.GetValue(emitTokensOption);
             bool emitTokensJson = result.GetValue(emitTokensJsonOption);
+            FileInfo[]? linkFiles = result.GetValue(linkOption);
 
             var compilerFlags = CompilerFlags.NONE;
             if (exec) compilerFlags |= CompilerFlags.EXECUTE;
@@ -71,7 +78,11 @@ internal class Program
             if (emitTokens) compilerFlags |= CompilerFlags.EMIT_TOKENS;
             if (emitTokensJson) compilerFlags |= CompilerFlags.EMIT_TOKENS_JSON;
 
-            CompilationHelper.CompileFile(input.FullName, output?.FullName, compilerFlags);
+            string[]? extraObjectFiles = linkFiles is { Length: > 0 }
+                ? linkFiles.Select(f => f.FullName).ToArray()
+                : null;
+
+            CompilationHelper.CompileFile(input.FullName, output?.FullName, compilerFlags, extraObjectFiles);
         });
 
         return Task.FromResult(rootCommand.Parse(args).Invoke());

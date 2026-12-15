@@ -17,14 +17,23 @@ public static class TypeCaster
             return fromStruct.FullName == toStruct.FullName;
         }
 
+        if (from is RefType fromRef && to is RefType toRef)
+        {
+            return fromRef.InnerType.Name == toRef.InnerType.Name;
+        }
+
+        if (from is RefType refType && to is PointerType targetPtr && targetPtr is not RawPointerType)
+        {
+            return refType.InnerType is StructType fromStructInner
+                && targetPtr.InnerType is StructType toStructInner
+                && fromStructInner.FullName == toStructInner.FullName;
+        }
+
         if (from.Name == to.Name)
             return true;
 
         if (from.IsInteger && to.IsInteger)
             return CanImplicitCastInteger(from, to);
-
-        if (from.Type == to.Type)
-            return true;
 
         if (from.IsInteger && to.Name is "float" or "double")
             return true;
@@ -40,10 +49,21 @@ public static class TypeCaster
 
         if (from.Name == "null" && to.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return true;
-
-        if (from.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind && to.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
-            return true;
-
+        if (from is PointerType ptr && to is PointerType tgtPtr)
+        {
+            if (ptr.InnerType is ICompositeType composite && tgtPtr.InnerType is ICompositeType targetComposite)
+            {
+                return composite.FullName == targetComposite.FullName;
+            }
+            else if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
+            {
+                return true;
+            }
+            else
+            {
+                return false;
+            }
+        }
         return false;
     }
 
@@ -72,6 +92,35 @@ public static class TypeCaster
                 DiagnosticKind.TYPE);
         }
 
+        if (value.Type is RefType fromRef && targetType is RefType toRef && fromRef.Name == toRef.Name)
+        {
+            if (fromRef.IsConst && !toRef.IsConst)
+            {
+                return ctx.Fail<TypedValue>($"cannot convert const reference to mutable reference.",
+                    DiagnosticKind.TYPE);
+            }
+
+            return value;
+        }
+
+        if (value.Type is RefType refType && targetType is PointerType targetPtr && targetPtr is not RawPointerType)
+        {
+            if (refType.InnerType is StructType fromStructInner
+                && targetPtr.InnerType is StructType toStructInner
+                && fromStructInner.FullName == toStructInner.FullName)
+            {
+                if (!ctx.CurrentScope.IsUnsafe)
+                    return ctx.Fail<TypedValue>(
+                        $"implicit conversion from '{refType.Name}' to '{targetPtr.Name}' requires unsafe context",
+                        DiagnosticKind.TYPE);
+
+                return new TypedValue(value.Value, targetPtr, value.IsWeak);
+            }
+
+            return ctx.Fail<TypedValue>($"cannot convert '{refType.Name}' to '{targetPtr.Name}'",
+                DiagnosticKind.TYPE);
+        }
+
         if (value.Type is StructType valStruct && targetType is StructType targetStruct)
         {
             if (valStruct.FullName == targetStruct.FullName)
@@ -81,15 +130,40 @@ public static class TypeCaster
                 DiagnosticKind.TYPE);
         }
 
+        if (value.Type is PointerType ptr && targetType is PointerType tgtPtr)
+        {
+            if (ptr is RawPointerType && tgtPtr is RawPointerType)
+                return value;
+            if (ptr.InnerType is ICompositeType composite && tgtPtr.InnerType is ICompositeType targetComposite)
+            {
+                if (composite.FullName == targetComposite.FullName)
+                    return value;
+                else
+
+                    return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
+            else if (tgtPtr is RawPointerType)
+            {
+                return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
+            else if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
+            {
+                return value;
+            }
+            else
+            {
+                return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
+        }
+
         if (value.Type.Name == targetType.Name)
             return value;
 
         if (TryCastNumericImplicit(ctx, value, targetType, out var numeric))
             return numeric;
 
-        if (!value.Type.IsInteger && !targetType.IsInteger && value.Type.Type == targetType.Type)
-            return value;
-
+        if (value.Type.Name == "null" && targetType.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
+            return new TypedValue(LLVMValueRef.CreateConstPointerNull(targetType.Type), targetType);
         return ctx.Fail<TypedValue>($"cannot convert '{value.Type.Name}' to '{targetType.Name}'",
             DiagnosticKind.TYPE);
     }
@@ -97,9 +171,6 @@ public static class TypeCaster
 
     public static TypedValue ExplicitCast(CodeGenContext ctx, TypedValue value, BifyType targetType)
     {
-        if (value.Type is ClassType valClass && targetType is ClassType tgtClass)
-            return CastClass(ctx, valClass, tgtClass, value, targetType);
-
         if (value.Type is StructType valStruct && targetType is StructType targetStruct)
         {
             if (valStruct.FullName == targetStruct.FullName)
@@ -112,8 +183,16 @@ public static class TypeCaster
         if (value.Type.Name == targetType.Name)
             return value;
 
-        if (value.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind &&
-            targetType.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
+        if (value.Type is RefType refType && targetType is PointerType)
+        {
+            if (refType.InnerType is not StructType)
+                return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'", DiagnosticKind.CAST);
+
+            return CastPointer(ctx, value, targetType, "cast_ptr");
+        }
+
+        if (value.Type is PointerType &&
+            targetType is PointerType)
             return value.Type.Name == "null" ? value : CastPointer(ctx, value, targetType, "cast_ptr");
 
         if (CanImplicitCast(value.Type, targetType))
@@ -122,33 +201,23 @@ public static class TypeCaster
         if (TryCastNumericExplicit(ctx, value, targetType, out var numeric))
             return numeric;
 
-        if (value.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind && targetType.IsInteger)
+        if (value.Type is PointerType && targetType.IsInteger)
             return new TypedValue(ctx.Builder.BuildPtrToInt(value.Value, targetType.Type, "cast_ptrtoi"), targetType);
 
-        if (value.Type.IsInteger && targetType.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
+        if (value.Type.IsInteger && targetType is PointerType)
             return new TypedValue(ctx.Builder.BuildIntToPtr(value.Value, targetType.Type, "cast_itoptr"), targetType);
 
         return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'", DiagnosticKind.CAST);
     }
 
-    private static TypedValue CastClass(CodeGenContext ctx, ClassType valClass, ClassType tgtClass, TypedValue value,
-        BifyType targetType)
-    {
-        if (valClass.IsSubclassOf(tgtClass) || tgtClass.IsSubclassOf(valClass))
-            return new TypedValue(value.Value, targetType, value.IsWeak);
-
-        return ctx.Fail<TypedValue>($"cannot cast '{valClass.FullName}' to '{tgtClass.FullName}'", DiagnosticKind.CAST);
-    }
 
     private static TypedValue CastPointer(CodeGenContext ctx, TypedValue value, BifyType targetType, string irName)
     {
-        if (value.Value.TypeOf == targetType.Type)
-            return new TypedValue(value.Value, targetType, value.IsWeak);
-
-        var casted = ctx.Builder.BuildPointerCast(value.Value, targetType.Type, irName);
-        var result = new TypedValue(casted, targetType, value.IsWeak);
-        if (value.IsReference && ctx.HeapControl.ConsumeTemp(value.Value))
-            ctx.HeapControl.TrackTemp(result);
+        if (!ctx.CurrentScope.IsUnsafe)
+        {
+            return ctx.Fail<TypedValue>("pointer casts require unsafe context.", DiagnosticKind.CAST);
+        }
+        var result = new TypedValue(value.Value, targetType, value.IsWeak);
         return result;
     }
 

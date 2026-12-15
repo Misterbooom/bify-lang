@@ -7,9 +7,10 @@ namespace BifyLang.Lexer
         public static readonly Dictionary<string, TokenType> MultiCharTokens = new()
         {
             { "if", TokenType.IF },
+            { "ref", TokenType.REF },
+            { "for", TokenType.FOR },
             { "else", TokenType.ELSE },
             { "while", TokenType.WHILE },
-            { "for", TokenType.FOR },
             { "break", TokenType.BREAK },
             { "continue", TokenType.CONTINUE },
             { "return", TokenType.RETURN },
@@ -22,27 +23,30 @@ namespace BifyLang.Lexer
             { "//=", TokenType.FLOORDIVE },
             { "**=", TokenType.POWE },
             { "==", TokenType.EQ },
-            { "--", TokenType.DECREMENT},
-            { "++",TokenType.INCREMENT },
+            { "--", TokenType.DECREMENT },
+            { "++", TokenType.INCREMENT },
             { "!=", TokenType.NEQ },
             { "&&", TokenType.AND },
-            { "||", TokenType.OR},
-            { "//",TokenType.COMMENT},
-            { "new", TokenType.NEW},
-            {"const",TokenType.CONST },
-            {"constructor",TokenType.CONSTRUCTOR },
-            {"destructor",TokenType.DESTRUCTOR },
-            {"class",TokenType.CLASS},
-            {"switch", TokenType.SWITCH},
-            {"case", TokenType.CASE},
-            {"default", TokenType.DEFAULT},
-            {"unsafe", TokenType.UNSAFE},
-            {"import", TokenType.IMPORT},
-            {"val", TokenType.VAL},
-            {"mut", TokenType.MUT},
-            {"func", TokenType.FUNCTION},
-            {"->", TokenType.ARROW},
-            {"struct", TokenType.STRUCT}
+            { "||", TokenType.OR },
+            { "//", TokenType.COMMENT },
+            { "new", TokenType.NEW },
+            { "const", TokenType.CONST },
+            { "constructor", TokenType.CONSTRUCTOR },
+            { "destructor", TokenType.DESTRUCTOR },
+            { "class", TokenType.CLASS },
+            { "switch", TokenType.SWITCH },
+            { "case", TokenType.CASE },
+            { "default", TokenType.DEFAULT },
+            { "unsafe", TokenType.UNSAFE },
+            { "import", TokenType.IMPORT },
+            { "val", TokenType.VAL },
+            { "mut", TokenType.MUT },
+            { "as", TokenType.AS },
+            { "is", TokenType.IS },
+            { "func", TokenType.FUNCTION },
+            { "->", TokenType.ARROW },
+            { "...", TokenType.VARIADIC},
+            { "struct", TokenType.STRUCT }
         };
 
         public static readonly Dictionary<char, TokenType> SingleCharTokens = new()
@@ -69,6 +73,7 @@ namespace BifyLang.Lexer
             { '>', TokenType.GT },
             { '!', TokenType.NOT },
         };
+
         public static readonly Dictionary<string, TokenType> BinaryOperators = new()
         {
             { "+", TokenType.ADD },
@@ -91,9 +96,11 @@ namespace BifyLang.Lexer
             { "&&", TokenType.AND },
             { "||", TokenType.OR },
             { "!", TokenType.NOT },
+            { "as", TokenType.AS },
+            { "is", TokenType.IS },
+
             { ",", TokenType.COMMA },
             //{ ".", TokenType.DOT },
-
         };
 
         public static readonly Dictionary<string, TokenType> ComparisonOperators = new()
@@ -111,8 +118,6 @@ namespace BifyLang.Lexer
             { "/=", TokenType.DIVE },
             { "//=", TokenType.FLOORDIVE },
             { "**=", TokenType.POWE },
-
         };
-
     }
 }

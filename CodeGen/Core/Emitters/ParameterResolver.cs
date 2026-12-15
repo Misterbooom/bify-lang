@@ -37,8 +37,17 @@ public static class ParameterResolver
             {
                 ctx.Fail(flagError ?? "invalid parameter flags", DiagnosticKind.SYNTAX, astParam);
             }
-            bool isConst = astParam.Flag is AstFlag paramFlag && paramFlag.HasFlag("val");
+
+            bool isConst = false;
+            bool isRef = false;
+            if (astParam.Flag is AstFlag paramFlag)
+            {
+
+                isConst = paramFlag.HasFlag("val");
+                isRef = paramFlag.HasFlag("ref");
+            }
             BifyType type = TypeResolver.Resolve(astParam.Type, ctx);
+            type = isRef ? new RefType($"ref {type.Name}", type, type.Type, isConst): type;
             parameters.Add(new ParameterInfo(name, type, isConst, astParam.Value));
 
             return;

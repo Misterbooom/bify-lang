@@ -21,7 +21,7 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
             var expr = new ExpressionDispatcher(_ctx);
             using (_ctx.HeapControl.BeginTempScope())
             {
-                returnValue = TypeCaster.ImplicitCast(_ctx, expr.EmitExpression(astReturn.ArgumentsNode),
+                returnValue = TypeCaster.ImplicitCast(_ctx, expr.EmitExpression(astReturn.ArgumentsNode, ctx.FunctionReturnType),
                     _ctx.FunctionReturnType);
                 if (returnValue.Value.IsReference)
                 {

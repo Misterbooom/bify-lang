@@ -1,8 +1,10 @@
+using System;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.Exceptions;
+using BifyLang.Lexer;
 
 namespace BifyLang.CodeGen.Expressions;
 
@@ -21,13 +23,14 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             AstInteger integer => LiteralGen.EmitInteger(_ctx, integer, expectedType),
             AstFloat floatNode => LiteralGen.EmitFloat(_ctx, floatNode),
             AstBoolean boolean => LiteralGen.EmitBool(_ctx, boolean),
-            AstString str => LiteralGen.EmitString(_ctx, str),
+            AstString str => LiteralGen.EmitString(_ctx, (string)str.Value, str.Token.Type == TokenType.CHAR),
             AstNull nullNode => LiteralGen.EmitNull(_ctx, nullNode),
             AstIdentifier identifier => IdentifierGen.EmitIdentifier(_ctx, identifier),
             AstBinaryOp binaryOp => BinaryOpGen.EmitBinaryOp(_ctx, this, binaryOp),
             AstCast cast => CastGen.EmitCast(_ctx, this, cast),
             AstUnaryOperator unaryOperator => new UnaryOpGen(_ctx).EmitUnaryOperator(unaryOperator),
             AstCall astCall => new CallGen(_ctx).EmitCall(astCall),
+            AstIs astIs => CastGen.EmitIs(_ctx, this, astIs),
             AstArray astArray => new ArrayGen(_ctx).EmitArray(astArray, expectedType),
             AstNew astNew => new NewGen(_ctx).EmitNew(astNew),
             AstMemberAccess astMemberAccess => new MemberAccessGen(_ctx).EmitMemberAccess(astMemberAccess),

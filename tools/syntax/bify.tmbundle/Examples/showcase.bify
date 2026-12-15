@@ -1,0 +1,92 @@
+// BifyLang syntax highlighting showcase for JetBrains Rider
+
+extern func printf(fmt: i8*, ...) -> i32;
+
+public struct Point {
+    val x: i32;
+    val y: i32;
+
+    public func sum() -> i32 {
+        return this.x + this.y;
+    }
+}
+
+public abstract class Animal {
+    protected mut age: i32;
+
+    public constructor(age: i32) {
+        this.age = age;
+    }
+
+    public virtual func speak() -> i32 {
+        return 0;
+    }
+
+    public abstract func legs() -> i32;
+}
+
+public final class Dog : Animal {
+    public static mut count: i32 = 0;
+
+    public constructor(age: i32) {
+        this.age = age;
+        Dog.count++;
+    }
+
+    public destructor() {
+        Dog.count--;
+    }
+
+    public override func speak() -> i32 {
+        return 2;
+    }
+
+    public final override func legs() -> i32 {
+        return 4;
+    }
+}
+
+func classify(n: i32) -> i32 {
+    switch (n) {
+        case 0:
+            return 10;
+        case 1:
+            return 20;
+        default:
+            return 30;
+    }
+}
+
+func main() -> i32 {
+    val pt: Point = new Point(x: 3, y: 4);
+    val dog: Animal = new Dog(5);
+    weak val weakDog: Animal = dog;
+
+    mut total: i32 = pt.sum() + weakDog.speak() + dog.legs();
+    val nums: i32[] = [1, 2, 3];
+
+    for (mut i: i32 = 0; i < 3; i++) {
+        if (nums[i] == 2) {
+            continue;
+        }
+        total += nums[i];
+    }
+
+    mut remaining: i32 = 2;
+    while (remaining > 0) {
+        remaining--;
+        if (remaining == 0) {
+            break;
+        }
+    }
+
+    val flag: bool = true && !false;
+    val ratio: double = (total as double) / 2.0;
+    if (flag && dog != null) {
+        unsafe {
+            printf("Result: %d (ratio=%.2f, class=%d)\n", total, ratio, classify(1));
+        }
+    }
+
+    return 0;
+}

@@ -64,24 +64,24 @@ public class ClassLayoutTests : BifyTestBase
         var animal = (ClassType)m.Context.TypeRegistry.GetBifyType("main.Animal");
         var dog = (ClassType)m.Context.TypeRegistry.GetBifyType("main.Dog");
 
-        Assert.That(animal.VTable.Slots.Count, Is.EqualTo(2));
+        Assert.That(animal.VTable.Slots.Count, Is.EqualTo(3));
         Assert.That(animal.VTable.Slots[0].MethodName, Is.EqualTo("destructor"));
         Assert.That(animal.Methods["destructor"].VTableIndex, Is.EqualTo(0));
-        Assert.That(animal.VTable.Slots[1].MethodName, Is.EqualTo("speak"));
-        Assert.That(animal.Methods["speak"].VTableIndex, Is.EqualTo(1));
+        Assert.That(animal.VTable.Slots[2].MethodName, Is.EqualTo("speak"));
+        Assert.That(animal.Methods["speak"].VTableIndex, Is.EqualTo(2));
         Assert.That(animal.Methods["walk"].VTableIndex, Is.EqualTo(-1));
 
-        Assert.That(dog.VTable.Slots.Count, Is.EqualTo(3));
+        Assert.That(dog.VTable.Slots.Count, Is.EqualTo(4));
         Assert.That(dog.VTable.Slots[0].MethodName, Is.EqualTo("destructor"));
         Assert.That(dog.VTable.Slots[0].Method.DeclaringType.Name, Is.EqualTo("Dog"));
         Assert.That(dog.Methods["destructor"].VTableIndex, Is.EqualTo(0));
 
-        Assert.That(dog.VTable.Slots[1].MethodName, Is.EqualTo("speak"));
-        Assert.That(dog.VTable.Slots[1].Method.DeclaringType.Name, Is.EqualTo("Dog"));
-        Assert.That(dog.Methods["speak"].VTableIndex, Is.EqualTo(1));
+        Assert.That(dog.VTable.Slots[2].MethodName, Is.EqualTo("speak"));
+        Assert.That(dog.VTable.Slots[2].Method.DeclaringType.Name, Is.EqualTo("Dog"));
+        Assert.That(dog.Methods["speak"].VTableIndex, Is.EqualTo(2));
 
-        Assert.That(dog.VTable.Slots[2].MethodName, Is.EqualTo("bark"));
-        Assert.That(dog.Methods["bark"].VTableIndex, Is.EqualTo(2));
+        Assert.That(dog.VTable.Slots[3].MethodName, Is.EqualTo("bark"));
+        Assert.That(dog.Methods["bark"].VTableIndex, Is.EqualTo(3));
     }
 
     [Test]

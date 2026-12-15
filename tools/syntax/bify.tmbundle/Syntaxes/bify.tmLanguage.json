@@ -1,0 +1,313 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "BifyLang",
+  "scopeName": "source.bify",
+  "fileTypes": [
+    "bify"
+  ],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#chars" },
+    { "include": "#imports" },
+    { "include": "#declarations" },
+    { "include": "#keywords" },
+    { "include": "#constants" },
+    { "include": "#types" },
+    { "include": "#function-calls" },
+    { "include": "#named-arguments" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.bify",
+          "begin": "//",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.comment.bify" }
+          },
+          "end": "$"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.bify",
+          "begin": "\"",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.bify" }
+          },
+          "end": "\"|(?=$)",
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.bify" }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.bify",
+              "match": "\\\\[ntr\\\\\"'0]"
+            },
+            {
+              "name": "constant.character.escape.other.bify",
+              "match": "\\\\."
+            },
+            {
+              "name": "constant.other.placeholder.bify",
+              "match": "%(?:%|[-+# 0]*(?:\\d+|\\*)?(?:\\.(?:\\d+|\\*))?(?:hh|h|ll|l|z|t|j)?[diuoxXfFeEgGaAcspn])"
+            }
+          ]
+        }
+      ]
+    },
+    "chars": {
+      "patterns": [
+        {
+          "name": "string.quoted.single.bify",
+          "begin": "'",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.bify" }
+          },
+          "end": "'|(?=$)",
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.bify" }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.bify",
+              "match": "\\\\[ntr\\\\\"'0]"
+            },
+            {
+              "name": "constant.character.escape.other.bify",
+              "match": "\\\\."
+            }
+          ]
+        }
+      ]
+    },
+    "imports": {
+      "patterns": [
+        {
+          "name": "meta.import.bify",
+          "match": "\\b(import)\\b",
+          "captures": {
+            "1": { "name": "keyword.control.import.bify" }
+          }
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "name": "meta.class.bify",
+          "match": "\\b(class)\\s+([a-zA-Z_][a-zA-Z0-9_]*)(?:\\s*(:)\\s*([a-zA-Z_][a-zA-Z0-9_]*(?:\\.[a-zA-Z_][a-zA-Z0-9_]*)*))?",
+          "captures": {
+            "1": { "name": "keyword.declaration.class.bify" },
+            "2": { "name": "entity.name.class.bify" },
+            "3": { "name": "punctuation.separator.inheritance.bify" },
+            "4": { "name": "entity.other.inherited-class.bify" }
+          }
+        },
+        {
+          "name": "meta.struct.bify",
+          "match": "\\b(struct)\\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.struct.bify" },
+            "2": { "name": "entity.name.class.struct.bify" }
+          }
+        },
+        {
+          "name": "meta.function.bify",
+          "match": "\\b(func)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "keyword.declaration.function.bify" },
+            "2": { "name": "entity.name.function.bify" }
+          }
+        },
+        {
+          "name": "meta.function.special.bify",
+          "match": "\\b(constructor|destructor)\\b(?=\\s*\\()",
+          "captures": {
+            "1": { "name": "keyword.declaration.function.special.bify" }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.bify",
+          "match": "\\b(if|else|while|for|switch|case|default|break|continue|return)\\b"
+        },
+        {
+          "name": "keyword.declaration.bify",
+          "match": "\\b(func|class|struct|constructor|destructor|val|mut|const)\\b"
+        },
+        {
+          "name": "keyword.operator.expression.bify",
+          "match": "\\b(new|as|is)\\b"
+        },
+        {
+          "name": "storage.modifier.bify",
+          "match": "\\b(public|private|protected|static|virtual|override|abstract|final|weak|ref|unsafe|extern)\\b"
+        }
+      ]
+    },
+    "constants": {
+      "patterns": [
+        {
+          "name": "constant.language.boolean.bify",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.bify",
+          "match": "\\b(null)\\b"
+        },
+        {
+          "name": "variable.language.this.bify",
+          "match": "\\b(this)\\b"
+        },
+        {
+          "name": "constant.numeric.float.bify",
+          "match": "\\b\\d+\\.\\d+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.bify",
+          "match": "\\b\\d+\\b"
+        }
+      ]
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "support.type.primitive.bify",
+          "match": "\\b(i8|i16|i32|i64|u8|u16|u32|u64|float|double|bool|void|string|ptr)\\b"
+        },
+        {
+          "name": "support.class.bify",
+          "match": "\\b[A-Z][a-zA-Z0-9_]*\\b"
+        }
+      ]
+    },
+    "function-calls": {
+      "patterns": [
+        {
+          "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
+          "captures": {
+            "1": { "name": "support.function.bify" }
+          }
+        }
+      ]
+    },
+    "named-arguments": {
+      "patterns": [
+        {
+          "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(:)",
+          "captures": {
+            "1": { "name": "variable.parameter.bify" },
+            "2": { "name": "punctuation.separator.colon.bify" }
+          }
+        },
+        {
+          "match": "(?<=\\.)([a-zA-Z_][a-zA-Z0-9_]*)\\b(?!\\s*\\()",
+          "captures": {
+            "1": { "name": "variable.other.property.bify" }
+          }
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.return-type.bify",
+          "match": "->"
+        },
+        {
+          "name": "keyword.operator.variadic.bify",
+          "match": "\\.\\.\\."
+        },
+        {
+          "name": "keyword.operator.assignment.compound.bify",
+          "match": "//=|\\*\\*=|\\+=|-=|\\*=|/="
+        },
+        {
+          "name": "keyword.operator.comparison.bify",
+          "match": "==|!=|<=|>="
+        },
+        {
+          "name": "keyword.operator.logical.bify",
+          "match": "&&|\\|\\|"
+        },
+        {
+          "name": "keyword.operator.increment-decrement.bify",
+          "match": "\\+\\+|--"
+        },
+        {
+          "name": "keyword.operator.bitwise.bify",
+          "match": "<<|>>|&|\\||\\^"
+        },
+        {
+          "name": "keyword.operator.arithmetic.bify",
+          "match": "//|\\+|-|\\*|/|%"
+        },
+        {
+          "name": "keyword.operator.assignment.bify",
+          "match": "="
+        },
+        {
+          "name": "keyword.operator.comparison.bify",
+          "match": "<|>"
+        },
+        {
+          "name": "keyword.operator.logical.bify",
+          "match": "!"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.terminator.statement.bify",
+          "match": ";"
+        },
+        {
+          "name": "punctuation.separator.comma.bify",
+          "match": ","
+        },
+        {
+          "name": "punctuation.accessor.dot.bify",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.separator.colon.bify",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.section.block.begin.bify",
+          "match": "\\{"
+        },
+        {
+          "name": "punctuation.section.block.end.bify",
+          "match": "\\}"
+        },
+        {
+          "name": "punctuation.section.brackets.begin.bify",
+          "match": "\\["
+        },
+        {
+          "name": "punctuation.section.brackets.end.bify",
+          "match": "\\]"
+        },
+        {
+          "name": "punctuation.section.parens.begin.bify",
+          "match": "\\("
+        },
+        {
+          "name": "punctuation.section.parens.end.bify",
+          "match": "\\)"
+        }
+      ]
+    }
+  }
+}

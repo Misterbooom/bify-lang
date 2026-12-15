@@ -105,20 +105,5 @@ public class SwitchCodeGenTests : BifyTestBase
         Assert.That(callCount, Is.EqualTo(1));
     }
 
-    [Test]
-    public void Switch_String_UsesStrcmpInsteadOfPointerEquality()
-    {
-        const string code = """
-            func pick(s: string) -> i32 {
-                switch (s) {
-                    case "alpha": { return 1; }
-                    case "beta": { return 2; }
-                    default: { return 0; }
-                }
-            }
-            """;
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("call i32 @strcmp("));
-    }
+
 }

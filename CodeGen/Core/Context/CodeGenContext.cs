@@ -38,8 +38,10 @@ public class CodeGenContext : IDisposable
     public readonly RuntimePanic RuntimePanic;
     public readonly DiagnosticBag Diagnostics;
     public readonly StaticLifeCycle StaticLifeCycle;
+    public readonly ShimGenerator ShimGenerator;
     public int CurrentLine;
     public readonly Dictionary<string, ModuleType> ModulesMap = [];
+    public readonly Dictionary<string, TypedValue> StringConstants = [];
 
     public unsafe CodeGenContext(DiagnosticBag? diagnostics = null)
     {
@@ -57,11 +59,13 @@ public class CodeGenContext : IDisposable
         {
             LLVM.DisposeTargetMachine(targetMachine);
         }
+
         ModuleContext = new ModuleContext(this, "main", "");
         TypeRegistry = new TypeRegistry(this);
         HeapControl = new HeapControl(this);
         RuntimePanic = new RuntimePanic(this);
         StaticLifeCycle = new StaticLifeCycle(this);
+        ShimGenerator = new ShimGenerator(this);
         HeapControl.DefineRuntimeFunctions();
         RuntimePanic.DefineRuntimeFunctions();
         StaticLifeCycle.DeclareCleanUpStatics();

@@ -8,7 +8,7 @@ public record ExecutionResult(int ExitCode, string Stdout, string Stderr);
 
 public static class NativeRunner
 {
-    public static ExecutionResult Run(string code, int timeoutMs = 5000)
+    public static ExecutionResult Run(string code, int timeoutMs = 5000, bool leakCheck = true)
     {
         string tempExe = Path.Combine(Path.GetTempPath(), $"bify_test_{Guid.NewGuid():N}.out");
         try
@@ -34,6 +34,10 @@ public static class NativeRunner
                 UseShellExecute = false,
                 CreateNoWindow = true
             };
+            if (leakCheck)
+                startInfo.Environment["BIFY_LEAK_CHECK"] = "1";
+            else
+                startInfo.Environment.Remove("BIFY_LEAK_CHECK");
 
             using var process = new Process { StartInfo = startInfo };
             process.Start();

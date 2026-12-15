@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.Data;
+using System.Reflection.Metadata;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
@@ -24,7 +26,7 @@ public class BinaryOpGen
             TypedValue right = dispatcher.EmitExpression(binaryOp.Right);
             return EmitBinary(ctx, op, left, right, binaryOp);
         }
-        
+
     }
 
     private static TypedValue EmitLogical(CodeGenContext ctx, ExpressionDispatcher dispatcher, AstBinaryOp binaryOp, TokenType op)
@@ -94,7 +96,10 @@ public class BinaryOpGen
 
         if (left.Type.Name == "string" && right.Type.Name == "string")
             return new StringCompareGen(ctx).Emit(op, left.Value, right.Value);
-
+        if (left.Type is PointerType leftPtr && right.Type.IsInteger)
+        {
+            return EmitPointerOp(ctx, op, left, right, node);
+        }
         if (left.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind &&
             right.Type.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind)
             return EmitPointerComparison(ctx, op, left.Value, right.Value);
@@ -102,6 +107,34 @@ public class BinaryOpGen
         return ctx.Fail<TypedValue>($"Operator '{op}' is not supported between '{left.Type.Name}' and '{right.Type.Name}'", DiagnosticKind.TYPE);
     }
 
+    private static TypedValue EmitPointerOp(CodeGenContext ctx, TokenType op, TypedValue ptr, TypedValue right,
+        AstNode? fallbackNode)
+    {
+        var ptrType = (PointerType)ptr.Type;
+        if (ptrType is RawPointerType)
+        {
+            return ctx.Fail<TypedValue>("cannot perform operations on raw pointer", DiagnosticKind.TYPE, fallbackNode);
+        }
+
+        if (!ctx.CurrentScope.IsUnsafe)
+        {
+            return ctx.Fail<TypedValue>("pointer operations require unsafe context", DiagnosticKind.TYPE, fallbackNode);
+        }
+        BifyDebug.Log($"pointer: {ptr.Value}");
+        var isNull = ctx.RuntimePanic.EmitNullCheck(ptr.Value, fallbackNode);
+        BifyDebug.Log($"Isnull: {isNull}");
+        switch (op)
+        {
+            case TokenType.ADD:
+                return new TypedValue(ctx.Builder.BuildGEP2(ptrType.InnerType.Type, ptr.Value, [right.Value], "add_offset".AsSpan()), ptrType);
+            case TokenType.SUB:
+                var neg = ctx.Builder.BuildNeg(right.Value, "neg_pointer_offeset");
+                return new TypedValue(ctx.Builder.BuildGEP2(ptrType.InnerType.Type, ptr.Value, [neg], "sub_offfset".AsSpan()), ptrType);
+           default:
+               return ctx.Fail<TypedValue>($"Unsupported pointer operation: '{op}'", DiagnosticKind.TYPE,
+                   fallbackNode);
+        }
+    }
     private static BifyType? ResolveCommonIntegerType(BifyType left, BifyType right)
     {
         if (left.Name == right.Name)

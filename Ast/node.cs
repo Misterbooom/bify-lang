@@ -242,7 +242,7 @@ public class AstUnaryOperator(Token token, AstNode value, bool isPrefix = false)
     protected override IEnumerable<(string, AstNode)> GetChildren() => [("Value: ", Operand)];
 }
 
-public class AstFunctionDecl(Token token, AstNode typeNode, AstIdentifier functionNameNode, AstNode argumentsNode, AstBlock blockNode, AstFlag flagNode)
+public class AstFunctionDecl(Token token, AstNode typeNode, AstIdentifier functionNameNode, AstNode argumentsNode, AstBlock blockNode, AstFlag flagNode, bool isVariadic)
     : AstNode(token)
 {
     public readonly AstNode ArgumentsNode = argumentsNode;
@@ -250,6 +250,7 @@ public class AstFunctionDecl(Token token, AstNode typeNode, AstIdentifier functi
     public readonly AstBlock BlockNode = blockNode;
     public readonly AstNode TypeNode = typeNode;
     public readonly AstFlag FlagNode = flagNode;
+    public readonly bool IsVariadic = isVariadic;
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
         [("Type: ", TypeNode), ("Name: ", FunctionNameNode), ("Arguments: ", ArgumentsNode), ("Block: ", BlockNode), ("Flags", FlagNode)];
@@ -355,7 +356,7 @@ public class AstParam(AstNode type, AstNode name, AstNode value, AstNode flag)
     public readonly AstNode Type = type, Name = name, Flag = flag, Value = value;
 
     protected override IEnumerable<(string, AstNode)> GetChildren() =>
-        [("Type: ", Type), ("Name: ", Name), ("Flag: ", Flag)];
+        [("Type: ", Type), ("Name: ", Name), ("Value: ", Value), ("Flag: ", Flag)];
 }
 
 public class AstNamedArg(AstNode name, AstNode value):AstNode(name?.Token ?? value?.Token ?? new Token(TokenType.AND, "Arg"))
@@ -388,6 +389,13 @@ public class AstStruct(Token token, AstNode nameNode, AstNode bodyNode, AstNode 
 
 
 public class AstCast(Token token, AstNode typeNode, AstNode valueNode) : AstNode(token)
+{
+    public readonly AstNode TypeNode = typeNode;
+    public readonly AstNode ValueNode = valueNode;
+
+    protected override IEnumerable<(string, AstNode)> GetChildren() =>
+        [("Type: ", TypeNode), ("Value: ", ValueNode)];
+}public class AstIs(Token token, AstNode typeNode, AstNode valueNode) : AstNode(token)
 {
     public readonly AstNode TypeNode = typeNode;
     public readonly AstNode ValueNode = valueNode;

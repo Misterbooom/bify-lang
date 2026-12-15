@@ -1,4 +1,44 @@
+struct Vec2 {
+    val x: i32;
+    val y: i32;
+
+    public func dot(other: Vec2) -> i32 {
+        return this.x * other.x + this.y * other.y;
+    }
+}
+
+abstract class Shape {
+    public abstract func area() -> i32;
+}
+
+final class Square : Shape {
+    public mut side: i32;
+
+    public constructor(side: i32) {
+        this.side = side;
+    }
+
+    public override func area() -> i32 {
+        return this.side * this.side;
+    }
+}
+
 func main() -> i32 {
-    printf("Hello, World!");
+    val a = new Vec2(x: 3, y: 4);
+    val b = new Vec2(x: 2, y: 5);
+
+    mut shapes: Shape[] = [new Square(4), new Square(6)];
+    shapes.add(new Square(2));
+
+    mut totalArea: i32 = 0;
+    for (mut i: i32 = 0; i < shapes.len; i++) {
+        val s: Shape = shapes[i];
+        if (s is Square) {
+            val sq = s as Square;
+            totalArea += sq.area();
+        }
+    }
+
+    printf("dot=%d area=%d\n", a.dot(b), totalArea);
     return 0;
 }

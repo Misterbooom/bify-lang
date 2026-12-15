@@ -77,11 +77,12 @@ public class RuntimePanic(CodeGenContext ctx)
         EmitPanicIf(isZero, "division by zero", node, "panic.div_zero", "div.ok");
     }
 
-    public void EmitNullCheck(LLVMValueRef objPtr, AstNode? node = null)
+    public LLVMValueRef EmitNullCheck(LLVMValueRef objPtr, AstNode? node = null)
     {
-        var nullPtr = LLVMValueRef.CreateConstPointerNull(VoidPtrType);
+        var nullPtr = LLVMValueRef.CreateConstPointerNull(objPtr.TypeOf);
         var isNull = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, objPtr, nullPtr, "is_null");
-        EmitPanicIf(isNull, "null pointer dereference", node, "panic.null_ref", "not_null");
+        EmitPanicIf(isNull,  "null pointer dereference", node, "panic.null_ref", "not_null");
+        return isNull;
     }
 
     private LLVMValueRef GetOrCreateMessageGlobal(string message)

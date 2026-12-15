@@ -1,0 +1,10 @@
+extern func __bify_panic(ptr:i8*, line:i32);
+public func panic(msg:i8*){
+    unsafe{
+        if (msg == null){
+            __bify_panic("panic message cannot be null", __LINE__);
+            return;
+        }
+        __bify_panic(msg, __LINE__);
+    }
+}

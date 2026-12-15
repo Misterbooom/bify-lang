@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core;
 using BifyLang.CodeGen.Core.Class;
@@ -18,6 +19,7 @@ public static class IdentifierGen
         {
             "true"  => LiteralGen.EmitBool(ctx, new AstBoolean(identifier.Token, true)),
             "false" => LiteralGen.EmitBool(ctx, new AstBoolean(identifier.Token, false)),
+            "__LINE__" =>new TypedValue(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)identifier.LineNumber, false), BifyType.CreateI32((ctx))),
             "null"  => LiteralGen.EmitNull(ctx, new AstNull(identifier.Token)),
             _ => ResolveAndLoad(ctx, identifier)
         };
@@ -59,7 +61,15 @@ public static class IdentifierGen
         {
             return new TypedValue(symbol.Pointer, symbol.Type);
         }
-        var loaded = ctx.Builder.BuildLoad2(symbol.Type.Type, symbol.Pointer, symbol.Name);
-        return new TypedValue(loaded, symbol.Type, symbol.IsWeak);
+
+        BifyType? innerType = null;
+        var loadRef = symbol.Pointer;
+        if (symbol.Type is RefType refType)
+        {
+            innerType = refType.InnerType;
+            loadRef = ctx.Builder.BuildLoad2(refType.Type, symbol.Pointer, refType.Name);
+        }
+        var loaded = ctx.Builder.BuildLoad2(innerType?.Type ?? symbol.Type.Type, loadRef, $"load_{symbol.Name}".AsSpan());
+        return new TypedValue(loaded, innerType ?? symbol.Type, symbol.IsWeak);
     }
 }

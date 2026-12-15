@@ -14,7 +14,7 @@ public sealed class VTableSlot
 
 public class VTable
 {
-    private readonly List<VTableSlot> _slots = new();
+    private readonly List<VTableSlot?> _slots = [null, null];
     public LLVMValueRef GlobalValue { get; private set; }
     public LLVMTypeRef GlobalType { get; private set; }
 
@@ -24,7 +24,7 @@ public class VTable
     {
         for (int i = 0; i < _slots.Count; i++)
         {
-            if (_slots[i].MethodName == methodName)
+            if (_slots[i]?.MethodName == methodName)
             {
                 slot = _slots[i];
                 return true;
@@ -36,12 +36,17 @@ public class VTable
 
     public void Replace(int index, ClassMethod method)
     {
-        _slots[index].Method = method;
+        _slots[index] = new VTableSlot
+        {
+            MethodName = method.Name,
+            Method = method,
+            Index = index
+        };
     }
 
     public int AddMethod(ClassMethod method)
     {
-        var existing = _slots.FindIndex(x => x.MethodName == method.Name);
+        var existing = _slots.FindIndex(x => x != null && x.MethodName == method.Name);
 
         if (existing >= 0)
         {
@@ -64,13 +69,20 @@ public class VTable
     public VTable Clone()
     {
         var copy = new VTable();
+        copy._slots.Clear();
         for (int i = 0; i < _slots.Count; i++)
         {
+            var slot = _slots[i];
+            if (slot == null)
+            {
+                copy._slots.Add(null);
+                continue;
+            }
             copy._slots.Add(new VTableSlot
             {
-                MethodName = _slots[i].MethodName,
-                Method = _slots[i].Method,
-                Index = _slots[i].Index
+                MethodName = slot.MethodName,
+                Method = slot.Method,
+                Index = slot.Index
             });
         }
         return copy;
@@ -82,5 +94,5 @@ public class VTable
         GlobalType = typeRef;
     }
 
-  
+
 }
