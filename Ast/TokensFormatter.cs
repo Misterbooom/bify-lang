@@ -162,6 +162,36 @@ namespace BifyLang.Ast
             return newTokens;
         }
 
+        public static List<Token> GetTokensUntil(List<Token> tokens, ref int index, params TokenType[] stopTypes)
+        {
+            List<Token> newTokens = new();
+            int parenDepth = 0;
+            int bracketDepth = 0;
+            int braceDepth = 0;
+
+            while (index < tokens.Count)
+            {
+                Token token = tokens[index];
+                if (parenDepth == 0 && bracketDepth == 0 && braceDepth == 0 &&
+                    System.Array.IndexOf(stopTypes, token.Type) >= 0)
+                {
+                    break;
+                }
+
+                if (token.Type == TokenType.LPAREN) parenDepth++;
+                else if (token.Type == TokenType.RPAREN && parenDepth > 0) parenDepth--;
+                else if (token.Type == TokenType.LBRACKET) bracketDepth++;
+                else if (token.Type == TokenType.RBRACKET && bracketDepth > 0) bracketDepth--;
+                else if (token.Type == TokenType.LCUR) braceDepth++;
+                else if (token.Type == TokenType.RCUR && braceDepth > 0) braceDepth--;
+
+                newTokens.Add(token);
+                index++;
+            }
+
+            return newTokens;
+        }
+
         private static char GetKeyByValue(Dictionary<char, TokenType> dictionary, TokenType value)
         {
             foreach (var kvp in dictionary)

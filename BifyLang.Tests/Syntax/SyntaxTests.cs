@@ -882,4 +882,36 @@ struct Vector3 : I1, I2 {
     {
         BifyAssert.ParseError(code, DiagnosticKind.SYNTAX);
     }
+
+    [Test]
+    public void Switch_NewlineBeforeBracedBranchBody_ParsesCleanly()
+    {
+        const string code = """
+            func test(x: int) {
+                switch (x) {
+                    case 1:
+                    {
+                        val a: int = 10;
+                    }
+                    default:
+                    {
+                        val b: int = 0;
+                    }
+                }
+            }
+            """;
+        var module = Bify.Parse(code);
+        var fn = (AstFunctionDecl)module.ChildNodes[0];
+        var sw = (AstSwitch)fn.BlockNode.ChildNodes[0];
+        Assert.That(sw.Cases.Count, Is.EqualTo(1));
+        Assert.That(sw.Cases[0].BlockNode.ChildNodes.Count, Is.EqualTo(1));
+        Assert.That(sw.DefaultNode, Is.Not.Null);
+        Assert.That(sw.DefaultNode.BlockNode.ChildNodes.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Negative_Switch_MissingParens()
+    {
+        BifyAssert.ParseError("func test(x: int) { switch x { case 1: break; } }", DiagnosticKind.SYNTAX);
+    }
 }

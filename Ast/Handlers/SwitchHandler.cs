@@ -10,6 +10,11 @@ internal class SwitchHandler(AstBuilder builder) : TokenHandler(builder)
 {
     public override void HandleToken(Token token)
     {
+        if (Builder.GetNextToken()?.Type != TokenType.LPAREN)
+        {
+            Builder.Fail("expected '(' after 'switch'", DiagnosticKind.SYNTAX, Builder.GetNextToken() ?? token);
+        }
+
         List<Token> conditionTokens = Builder.GetConditionTokens();
         AstNode? expressionNode = conditionTokens.Count > 0 ? Builder.ParseTokens(conditionTokens) : null;
         if (expressionNode == null)
@@ -18,17 +23,12 @@ internal class SwitchHandler(AstBuilder builder) : TokenHandler(builder)
             return;
         }
 
-        List<Token>? bodyTokens = null;
-        if (Builder.GetNextToken()?.Type == TokenType.LCUR)
+        if (Builder.GetNextToken()?.Type != TokenType.LCUR)
         {
-            bodyTokens = Builder.GetBlockTokens();
-        }
-        if (bodyTokens == null)
-        {
-            Builder.Fail("Switch body not found.", DiagnosticKind.SYNTAX, Builder.PeekTokenOrNull() ?? token);
-            return;
+            Builder.Fail("missing switch body", DiagnosticKind.SYNTAX, Builder.GetNextToken() ?? token);
         }
 
+        List<Token> bodyTokens = Builder.GetBlockTokens();
         List<AstCase> cases = [];
         AstDefault? defaultNode = null;
 
@@ -38,124 +38,16 @@ internal class SwitchHandler(AstBuilder builder) : TokenHandler(builder)
             Token current = bodyTokens[i];
             if (current.Type == TokenType.CASE)
             {
-                Token caseToken = current;
-                i++;
-
-                List<Token> valueTokens = [];
-                int parenDepth = 0;
-                int bracketDepth = 0;
-                while (i < bodyTokens.Count)
-                {
-                    Token vt = bodyTokens[i];
-                    if (vt.Type == TokenType.LPAREN) parenDepth++;
-                    else if (vt.Type == TokenType.RPAREN) parenDepth--;
-                    else if (vt.Type == TokenType.LBRACKET) bracketDepth++;
-                    else if (vt.Type == TokenType.RBRACKET) bracketDepth--;
-                    else if (parenDepth == 0 && bracketDepth == 0 && vt.Type == TokenType.COLON)
-                    {
-                        break;
-                    }
-                    valueTokens.Add(vt);
-                    i++;
-                }
-
-                if (i >= bodyTokens.Count || bodyTokens[i].Type != TokenType.COLON)
-                {
-                    SwitchValidator.ThrowExpectedColonAfterCase(Builder, caseToken);
-                    return;
-                }
-                i++;
-
-                AstNode? valueNode = valueTokens.Count > 0 ? Builder.ParseTokens(valueTokens) : null;
-                if (valueNode == null)
-                {
-                    Builder.Fail("Expected expression after 'case'.", DiagnosticKind.SYNTAX, caseToken);
-                    return;
-                }
-
-                List<Token> caseBodyTokens = [];
-                if (i < bodyTokens.Count && bodyTokens[i].Type == TokenType.LCUR)
-                {
-                    caseBodyTokens = TokensFormatter.GetTokensBetween(
-                        bodyTokens,
-                        ref i,
-                        TokenType.LCUR,
-                        TokenType.RCUR,
-                        Builder.Diagnostics,
-                        Builder.FilePath
-                    );
-                    i++;
-                }
-                else
-                {
-                    int curDepth = 0;
-                    while (i < bodyTokens.Count)
-                    {
-                        Token bt = bodyTokens[i];
-                        if (bt.Type == TokenType.LCUR) curDepth++;
-                        else if (bt.Type == TokenType.RCUR) curDepth--;
-                        else if (curDepth == 0 && (bt.Type == TokenType.CASE || bt.Type == TokenType.DEFAULT))
-                        {
-                            break;
-                        }
-                        caseBodyTokens.Add(bt);
-                        i++;
-                    }
-                }
-
-                AstBlock caseBlock = Builder.ParseBlock(caseBodyTokens);
-                cases.Add(new AstCase(caseToken, valueNode, caseBlock));
+                cases.Add(ParseCase(bodyTokens, ref i));
             }
             else if (current.Type == TokenType.DEFAULT)
             {
-                Token defaultToken = current;
-                i++;
-
-                if (i >= bodyTokens.Count || bodyTokens[i].Type != TokenType.COLON)
-                {
-                    SwitchValidator.ThrowExpectedColonAfterDefault(Builder, defaultToken);
-                    return;
-                }
-                i++;
-
                 if (defaultNode != null)
                 {
-                    SwitchValidator.ThrowMultipleDefaultError(Builder, defaultToken);
-                    return;
+                    SwitchValidator.ThrowMultipleDefaultError(Builder, current);
                 }
 
-                List<Token> defaultBodyTokens = [];
-                if (i < bodyTokens.Count && bodyTokens[i].Type == TokenType.LCUR)
-                {
-                    defaultBodyTokens = TokensFormatter.GetTokensBetween(
-                        bodyTokens,
-                        ref i,
-                        TokenType.LCUR,
-                        TokenType.RCUR,
-                        Builder.Diagnostics,
-                        Builder.FilePath
-                    );
-                    i++;
-                }
-                else
-                {
-                    int curDepth = 0;
-                    while (i < bodyTokens.Count)
-                    {
-                        Token bt = bodyTokens[i];
-                        if (bt.Type == TokenType.LCUR) curDepth++;
-                        else if (bt.Type == TokenType.RCUR) curDepth--;
-                        else if (curDepth == 0 && (bt.Type == TokenType.CASE || bt.Type == TokenType.DEFAULT))
-                        {
-                            break;
-                        }
-                        defaultBodyTokens.Add(bt);
-                        i++;
-                    }
-                }
-
-                AstBlock defaultBlock = Builder.ParseBlock(defaultBodyTokens);
-                defaultNode = new AstDefault(defaultToken, defaultBlock);
+                defaultNode = ParseDefault(bodyTokens, ref i);
             }
             else if (current.Type is TokenType.EOL or TokenType.SEMICOLON)
             {
@@ -164,14 +56,83 @@ internal class SwitchHandler(AstBuilder builder) : TokenHandler(builder)
             else
             {
                 SwitchValidator.ThrowInvalidSwitchBodyToken(Builder, current);
-                return;
             }
         }
 
-        AstSwitch astSwitch = new AstSwitch(token, expressionNode, cases, defaultNode);
+        AstSwitch astSwitch = new(token, expressionNode, cases, defaultNode!);
         SwitchValidator.Validate(Builder, astSwitch);
 
         Builder.CurrentNode = astSwitch;
         Builder.TokenIndex++;
+    }
+
+    private AstCase ParseCase(List<Token> bodyTokens, ref int i)
+    {
+        Token caseToken = bodyTokens[i++];
+        AstNode valueNode = ParseCaseValue(bodyTokens, ref i, caseToken);
+        AstBlock caseBlock = ParseBranchBody(bodyTokens, ref i);
+        return new AstCase(caseToken, valueNode, caseBlock);
+    }
+
+    private AstDefault ParseDefault(List<Token> bodyTokens, ref int i)
+    {
+        Token defaultToken = bodyTokens[i++];
+        if (i >= bodyTokens.Count || bodyTokens[i].Type != TokenType.COLON)
+        {
+            SwitchValidator.ThrowExpectedColonAfterDefault(Builder, defaultToken);
+        }
+
+        i++;
+        AstBlock defaultBlock = ParseBranchBody(bodyTokens, ref i);
+        return new AstDefault(defaultToken, defaultBlock);
+    }
+
+    private AstNode ParseCaseValue(List<Token> bodyTokens, ref int i, Token caseToken)
+    {
+        List<Token> valueTokens = TokensFormatter.GetTokensUntil(
+            bodyTokens, ref i, TokenType.COLON, TokenType.EOL, TokenType.LCUR);
+
+        if (i >= bodyTokens.Count || bodyTokens[i].Type != TokenType.COLON)
+        {
+            SwitchValidator.ThrowExpectedColonAfterCase(Builder, caseToken);
+        }
+
+        i++;
+
+        AstNode? valueNode = valueTokens.Count > 0 ? Builder.ParseTokens(valueTokens) : null;
+        if (valueNode == null)
+        {
+            Builder.Fail("expected expression after 'case'", DiagnosticKind.SYNTAX, caseToken);
+        }
+
+        return valueNode;
+    }
+
+    private AstBlock ParseBranchBody(List<Token> bodyTokens, ref int i)
+    {
+        while (i < bodyTokens.Count && bodyTokens[i].Type == TokenType.EOL)
+        {
+            i++;
+        }
+
+        List<Token> branchTokens;
+        if (i < bodyTokens.Count && bodyTokens[i].Type == TokenType.LCUR)
+        {
+            branchTokens = TokensFormatter.GetTokensBetween(
+                bodyTokens,
+                ref i,
+                TokenType.LCUR,
+                TokenType.RCUR,
+                Builder.Diagnostics,
+                Builder.FilePath
+            );
+            i++;
+        }
+        else
+        {
+            branchTokens = TokensFormatter.GetTokensUntil(bodyTokens, ref i, TokenType.CASE, TokenType.DEFAULT);
+        }
+
+        return Builder.ParseBlock(branchTokens);
     }
 }
