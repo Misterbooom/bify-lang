@@ -24,15 +24,14 @@ typedef struct StackFrame
 
 } StackFrame;
 
-extern int __bify_current_line;
 void __bify_writeLine(int space, const char *file, int targetLine);
 void __bify_panic(const char *message, int line);
 void __bify_pushFrame(int line, const char *file);
-void *__bify_gc_alloc(size_t size, void *vtable);
-void __bify_gc_retainStrong(void *ptr);
+void *__bify_gc_alloc(size_t size, void *vtable, int line);
+void __bify_gc_retainStrong(void *ptr, int line);
 void __bify_gc_retainWeak(void *ptr);
-void __bify_gc_releaseWeak(void *ptr);
-void __bify_gc_releaseStrong(void *ptr);
+void __bify_gc_releaseWeak(void *ptr, int line);
+void __bify_gc_releaseStrong(void *ptr, int line);
 void *__bify_gc_upgradeWeak(void *ptr);
 int64_t gc_getLiveObjects(void);
 int64_t gc_getLiveBlocks(void);

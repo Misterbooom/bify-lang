@@ -39,7 +39,6 @@ static int top = -1;
 
 static int64_t gc_live_objects = 0;
 static int64_t gc_live_blocks = 0;
-int __bify_current_line = 0;
 
 int64_t gc_getLiveObjects(void) { return gc_live_objects; }
 
@@ -118,18 +117,15 @@ void __bify_popFrame() {
 }
 
 void __bify_panic(const char *message, int line) {
-    if (line <= 0 && __bify_current_line > 0) {
-        line = __bify_current_line;
-    }
     fprintf(stderr, "\x1B[31mPanic at line %d: %s\x1B[0m\n", line, message);
     fflush(NULL);
     _exit(1);
 }
 
-void *__bify_gc_alloc(size_t size, void *vtable) {
+void *__bify_gc_alloc(size_t size, void *vtable, int line) {
     ArcReference *ref = calloc(1, size);
     if (ref == NULL) {
-        __bify_panic("Out of memory during __bify_gc_alloc", __bify_current_line);
+        __bify_panic("Out of memory during __bify_gc_alloc", line);
     }
 
     ref->vtable = (void **)vtable;
@@ -141,13 +137,13 @@ void *__bify_gc_alloc(size_t size, void *vtable) {
     return ref;
 }
 
-void __bify_gc_retainStrong(void *ptr) {
+void __bify_gc_retainStrong(void *ptr, int line) {
     if (ptr == NULL)
         return;
 
     ArcReference *ref = (ArcReference *)ptr;
     if (ref->strong_count == 0) {
-        __bify_panic("ARC Use-After-Free: __bify_gc_retainStrong called on dead object!", __bify_current_line);
+        __bify_panic("ARC Use-After-Free: __bify_gc_retainStrong called on dead object!", line);
     }
     ref->strong_count++;
 }
@@ -160,13 +156,13 @@ void __bify_gc_retainWeak(void *ptr) {
     ref->weak_count++;
 }
 
-void __bify_gc_releaseWeak(void *ptr) {
+void __bify_gc_releaseWeak(void *ptr, int line) {
     if (ptr == NULL)
         return;
 
     ArcReference *ref = (ArcReference *)ptr;
     if (ref->weak_count == 0) {
-        __bify_panic("ARC Double Free: __bify_gc_releaseWeak underflow!", __bify_current_line);
+        __bify_panic("ARC Double Free: __bify_gc_releaseWeak underflow!", line);
     }
 
     ref->weak_count--;
@@ -176,13 +172,13 @@ void __bify_gc_releaseWeak(void *ptr) {
     }
 }
 
-void __bify_gc_releaseStrong(void *ptr) {
+void __bify_gc_releaseStrong(void *ptr, int line) {
     if (ptr == NULL)
         return;
 
     ArcReference *ref = (ArcReference *)ptr;
     if (ref->strong_count == 0) {
-        __bify_panic("ARC Double Free: __bify_gc_releaseStrong called on dead object!", __bify_current_line);
+        __bify_panic("ARC Double Free: __bify_gc_releaseStrong called on dead object!", line);
     }
 
     ref->strong_count--;
@@ -193,7 +189,7 @@ void __bify_gc_releaseStrong(void *ptr) {
             dtor(ref);
         }
 
-        __bify_gc_releaseWeak(ref);
+        __bify_gc_releaseWeak(ref, line);
     }
 }
 
@@ -215,7 +211,7 @@ void *__bify_raw_alloc(size_t size) {
     }
     void *ptr = malloc(size);
     if (ptr == NULL) {
-        __bify_panic("Out of memory during __bify_raw_alloc", __bify_current_line);
+        __bify_panic("Out of memory during __bify_raw_alloc", 0);
     }
     gc_live_blocks++;
     return ptr;
@@ -266,7 +262,7 @@ void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line)
         __bify_panic("null pointer array item", line);
     }
     if (isArc && *(void **)itemPtr != NULL) {
-        __bify_gc_retainStrong(*(void **)itemPtr);
+        __bify_gc_retainStrong(*(void **)itemPtr, line);
     }
     __bify_array_grow(array, line);
     memcpy(ARRAY_SLOT_PTR(array, array->len), itemPtr, array->element_size);
@@ -284,7 +280,7 @@ void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int
         __bify_panic("array index out of bounds", line);
     }
     if (isArc && *(void **)itemPtr != NULL) {
-        __bify_gc_retainStrong(*(void **)itemPtr);
+        __bify_gc_retainStrong(*(void **)itemPtr, line);
     }
     __bify_array_grow(array, line);
     if (index < array->len) {
@@ -303,7 +299,7 @@ void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int lin
         __bify_panic("array index out of bounds", line);
     }
     if (isArc) {
-        __bify_gc_releaseStrong(ARRAY_GET_PTR(array, index));
+        __bify_gc_releaseStrong(ARRAY_GET_PTR(array, index), line);
     }
     if (index + 1 < array->len) {
         memmove(ARRAY_SLOT_PTR(array, index), ARRAY_SLOT_PTR(array, index + 1),
@@ -324,7 +320,7 @@ ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t e
 
     size_t newCap = newLen * 2;
 
-    ArrayReference *slice = __bify_gc_alloc(sizeof(ArrayReference), array->base.vtable);
+    ArrayReference *slice = __bify_gc_alloc(sizeof(ArrayReference), array->base.vtable, line);
     slice->len = newLen;
     slice->cap = newCap;
     slice->element_size = array->element_size;
@@ -334,7 +330,7 @@ ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t e
         memcpy(slice->data, ARRAY_SLOT_PTR(array, start), newLen * array->element_size);
         if (isArc) {
             for (size_t i = 0; i < newLen; i++) {
-                __bify_gc_retainStrong(ARRAY_GET_PTR(slice, i));
+                __bify_gc_retainStrong(ARRAY_GET_PTR(slice, i), line);
             }
         }
     }

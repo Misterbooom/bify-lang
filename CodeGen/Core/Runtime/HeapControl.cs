@@ -113,7 +113,7 @@ public class HeapControl(CodeGenContext ctx)
 
     private void DefineGcAlloc()
     {
-        LLVMTypeRef[] paramTypes = [_ctx.Context.Int64Type, VoidPtrType];
+        LLVMTypeRef[] paramTypes = [_ctx.Context.Int64Type, VoidPtrType, _ctx.Context.Int32Type];
         var funcType = LLVMTypeRef.CreateFunction(VoidPtrType, paramTypes);
         var funcVal = _ctx.Module.AddFunction("__bify_gc_alloc", funcType);
         _gcAlloc = (funcType, funcVal);
@@ -139,7 +139,7 @@ public class HeapControl(CodeGenContext ctx)
 
     private void DefineGcRetainStrong()
     {
-        LLVMTypeRef[] paramTypes = [VoidPtrType];
+        LLVMTypeRef[] paramTypes = [VoidPtrType, _ctx.Context.Int32Type];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
         var funcVal = _ctx.Module.AddFunction("__bify_gc_retainStrong", funcType);
         _gcRetainStrong = (funcType, funcVal);
@@ -155,7 +155,7 @@ public class HeapControl(CodeGenContext ctx)
 
     private void DefineGcReleaseStrong()
     {
-        LLVMTypeRef[] paramTypes = [VoidPtrType];
+        LLVMTypeRef[] paramTypes = [VoidPtrType, _ctx.Context.Int32Type];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
         var funcVal = _ctx.Module.AddFunction("__bify_gc_releaseStrong", funcType);
         _gcReleaseStrong = (funcType, funcVal);
@@ -163,7 +163,7 @@ public class HeapControl(CodeGenContext ctx)
 
     private void DefineGcReleaseWeak()
     {
-        LLVMTypeRef[] paramTypes = [VoidPtrType];
+        LLVMTypeRef[] paramTypes = [VoidPtrType, _ctx.Context.Int32Type];
         var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
         var funcVal = _ctx.Module.AddFunction("__bify_gc_releaseWeak", funcType);
         _gcReleaseWeak = (funcType, funcVal);
@@ -177,9 +177,12 @@ public class HeapControl(CodeGenContext ctx)
         _gcUpgradeWeak = (funcType, funcVal);
     }
 
+    private LLVMValueRef CurrentLineVal =>
+        LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, unchecked((ulong)(uint)_ctx.CurrentLine), true);
+
     public void BuildRetainStrong(LLVMValueRef objPtr)
     {
-        LLVMValueRef[] args = [objPtr];
+        LLVMValueRef[] args = [objPtr, CurrentLineVal];
         _ctx.Builder.BuildCall2(_gcRetainStrong.funcType, _gcRetainStrong.funcValue, args);
     }
 
@@ -191,13 +194,13 @@ public class HeapControl(CodeGenContext ctx)
 
     public void BuildReleaseStrong(LLVMValueRef objPtr)
     {
-        LLVMValueRef[] args = [objPtr];
+        LLVMValueRef[] args = [objPtr, CurrentLineVal];
         _ctx.Builder.BuildCall2(_gcReleaseStrong.funcType, _gcReleaseStrong.funcValue, args);
     }
 
     public void BuildReleaseWeak(LLVMValueRef objPtr)
     {
-        LLVMValueRef[] args = [objPtr];
+        LLVMValueRef[] args = [objPtr, CurrentLineVal];
         _ctx.Builder.BuildCall2(_gcReleaseWeak.funcType, _gcReleaseWeak.funcValue, args);
     }
 
@@ -209,7 +212,7 @@ public class HeapControl(CodeGenContext ctx)
 
     public LLVMValueRef BuildAlloc(LLVMValueRef sizeVal, LLVMValueRef vtablePtr)
     {
-        LLVMValueRef[] args = [sizeVal, vtablePtr];
+        LLVMValueRef[] args = [sizeVal, vtablePtr, CurrentLineVal];
         return _ctx.Builder.BuildCall2(_gcAlloc.funcType, _gcAlloc.funcValue, args, "inst_ptr");
     }
     public LLVMValueRef BuildRawAlloc(LLVMValueRef sizeVal)

@@ -432,3 +432,9 @@ public class AstFlag(Token token, List<AstNode> flags) : AstNode(token)
         return [.. Flags.Select(i => i.Token.Value)];
     }
 }
+
+public class AstUnionType(Token token, AstNode[] types) : AstNode(token)
+{
+    public readonly AstNode[] Types = types;
+
+}

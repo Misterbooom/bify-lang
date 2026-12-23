@@ -101,8 +101,8 @@ public partial class ArcAndCodeGenTests
         var ir = CompileToIr(code);
         var fn = ExtractFunctionIr(ir, "main");
 
-        Assert.That(fn, Does.Contain("call ptr @__bify_gc_alloc(i64 ptrtoint (ptr getelementptr (%Base, ptr null, i32 1) to i64), ptr @main.Base.vtable)"));
-        Assert.That(fn, Does.Contain("call ptr @__bify_gc_alloc(i64 ptrtoint (ptr getelementptr (%Dummy, ptr null, i32 1) to i64), ptr @main.Dummy.vtable)"));
+        Assert.That(fn, Does.Contain("call ptr @__bify_gc_alloc(i64 ptrtoint (ptr getelementptr (%Base, ptr null, i32 1) to i64), ptr @main.Base.vtable, i32 "));
+        Assert.That(fn, Does.Contain("call ptr @__bify_gc_alloc(i64 ptrtoint (ptr getelementptr (%Dummy, ptr null, i32 1) to i64), ptr @main.Dummy.vtable, i32 "));
     }
 
     [Test]

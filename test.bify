@@ -1,8 +1,4 @@
-import "std/io";
-import "std/str";
-import "std/cast";
-
 func main() -> i32 {
-    println(str.format("x: {} y:{}").finish());
+    mut un:i32|i8* = 12;
     return 0;
 }

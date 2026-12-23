@@ -22,7 +22,7 @@ namespace BifyLang.Ast.Handlers
             {
                 try
                 {
-                    assignToken = Builder.Consume(TokenType.ASSIGN, "Expected '=' after variable name.");
+                    assignToken = Builder.Consume(TokenType.ASSIGN, "expected '=' after variable name.");
                     valueTokens = Builder.Tokens[Builder.TokenIndex..];
                     if (valueTokens.Count == 0)
                     {

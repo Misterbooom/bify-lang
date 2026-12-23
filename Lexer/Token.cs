@@ -5,6 +5,7 @@ namespace BifyLang.Lexer
     public enum TokenType
 
     {
+        UNION,
         IS,
         VARIADIC,
         NEW,
