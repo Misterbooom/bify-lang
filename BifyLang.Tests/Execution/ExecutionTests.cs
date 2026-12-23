@@ -78,9 +78,9 @@ public class ExecutionTests : BifyTestBase
         AssertExecution("""
         func evaluate(x: i32) -> i32 {
             switch (x) {
-                case 1: { return 100; }
-                case 2: { return 200; }
-                default: { return 999; }
+                case 1 { return 100; }
+                case 2 { return 200; }
+                default { return 999; }
             }
         }
 

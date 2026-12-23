@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using BifyLang.Ast.Validators;
 using BifyLang.Exceptions;
 using BifyLang.Lexer;
@@ -77,12 +78,11 @@ internal class SwitchHandler(AstBuilder builder) : TokenHandler(builder)
     private AstDefault ParseDefault(List<Token> bodyTokens, ref int i)
     {
         Token defaultToken = bodyTokens[i++];
-        if (i >= bodyTokens.Count || bodyTokens[i].Type != TokenType.COLON)
+        if (i < bodyTokens.Count && bodyTokens[i].Type == TokenType.COLON)
         {
-            SwitchValidator.ThrowExpectedColonAfterDefault(Builder, defaultToken);
+            i++;
         }
 
-        i++;
         AstBlock defaultBlock = ParseBranchBody(bodyTokens, ref i);
         return new AstDefault(defaultToken, defaultBlock);
     }
@@ -92,12 +92,27 @@ internal class SwitchHandler(AstBuilder builder) : TokenHandler(builder)
         List<Token> valueTokens = TokensFormatter.GetTokensUntil(
             bodyTokens, ref i, TokenType.COLON, TokenType.EOL, TokenType.LCUR);
 
-        if (i >= bodyTokens.Count || bodyTokens[i].Type != TokenType.COLON)
+        if (i < bodyTokens.Count && bodyTokens[i].Type == TokenType.COLON)
         {
-            SwitchValidator.ThrowExpectedColonAfterCase(Builder, caseToken);
+            i++;
         }
 
-        i++;
+        int asIndex = valueTokens.FindIndex(i => i.Type == TokenType.AS);
+        if (asIndex != -1)
+        {
+            var splitted = TokensFormatter.SplitTokensByType(valueTokens, TokenType.AS);
+            var asToken = valueTokens[asIndex];
+
+            if (splitted.Count != 2 && splitted[1].Count != 1 && splitted[1][0].Type != TokenType.IDENTIFIER)
+            {
+                Builder.Fail("invalid syntax", DiagnosticKind.SYNTAX, asToken);
+            }
+
+            var type = DeclarationParser.ParseType(new AstBuilder(splitted[0], false), asToken, "expected type in case value");
+            var id = new AstIdentifier(splitted[1][0], splitted[1][0].Value);
+            return new AstCast(asToken, type, id);
+
+        }
 
         AstNode? valueNode = valueTokens.Count > 0 ? Builder.ParseTokens(valueTokens) : null;
         if (valueNode == null)

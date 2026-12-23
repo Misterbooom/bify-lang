@@ -107,13 +107,13 @@ public class FunctionPathCheckerTests : BifyTestBase
     [Test]
     public void PathCheck_SwitchAllReturn()
     {
-        AssertSuccess("func getVal(x: i32) -> i32 { switch (x) { case 1: return 10; case 2: return 20; default: return 0; } }");
+        AssertSuccess("func getVal(x: i32) -> i32 { switch (x) { case 1 { return 10; } case 2 { return 20; } default { return 0; } } }");
     }
 
     [Test]
     public void PathCheck_SwitchAllReturnWithDeadBreakAfterReturn()
     {
-        AssertSuccess("func getVal(x: i32) -> i32 { switch (x) { case 1: return 10; break; default: return 0; break; } }");
+        AssertSuccess("func getVal(x: i32) -> i32 { switch (x) { case 1 { return 10; break; } default { return 0; break; } } }");
     }
 
     [Test]
@@ -154,8 +154,8 @@ public class FunctionPathCheckerTests : BifyTestBase
     [TestCase("func loop() -> i32 { while (true) { break; } }", "missing return value of type 'i32'", TestName = "PathCheck_WhileTrueWithBreakDoesNotGuaranteeReturn")]
     [TestCase("func loop() -> i32 { for (mut i: i32 = 0; true; i = i + 1) { break; } }", "missing return value of type 'i32'", TestName = "PathCheck_ForInfiniteWithBreakDoesNotGuaranteeReturn")]
     [TestCase("func loop() -> i32 { for (mut i: i32 = 0; i < 10; i = i + 1) { return 1; } }", "missing return value of type 'i32'", TestName = "PathCheck_FiniteForDoesNotGuaranteeReturn")]
-    [TestCase("func getVal(x: i32) -> i32 { switch (x) { case 1: return 10; } }", "missing return value of type 'i32'", TestName = "PathCheck_SwitchMissingDefaultFails")]
-    [TestCase("func getVal(x: i32, y: i32) -> i32 { switch (x) { case 1: if (y > 0) { break; } return 10; default: return 0; } }", "missing return value of type 'i32'", TestName = "PathCheck_SwitchConditionalBreakBeforeReturnFails")]
+    [TestCase("func getVal(x: i32) -> i32 { switch (x) { case 1 { return 10; } } }", "missing return value of type 'i32'", TestName = "PathCheck_SwitchMissingDefaultFails")]
+    [TestCase("func getVal(x: i32, y: i32) -> i32 { switch (x) { case 1 { if (y > 0) { break; } return 10; } default { return 0; } } }", "missing return value of type 'i32'", TestName = "PathCheck_SwitchConditionalBreakBeforeReturnFails")]
     public void PathCheck_FailureCases(string code, string expectedSubstring)
     {
         AssertTypeError(code, expectedSubstring);

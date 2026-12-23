@@ -516,15 +516,18 @@ func test() {
         string code = @"
 func test(x: int) {
     switch (x) {
-        case 1:
+        case 1 {
             val a: int = 10;
             break;
-        case 2:
+        }
+        case 2 {
             val b: int = 20;
             break;
-        default:
+        }
+        default {
             val c: int = 0;
             break;
+        }
     }
 }
 ";
@@ -547,10 +550,10 @@ func test(x: int) {
         string code = @"
 func test(x: int) {
     switch (x) {
-        case 1: {
+        case 1 {
             val a: int = 10;
         }
-        default: {
+        default {
             val b: int = 0;
         }
     }
@@ -651,7 +654,7 @@ class Bad {
         BifyAssert.AnySyntaxError(@"
 func test() {
     switch () {
-        case 1:
+        case 1
             break;
     }
 }
@@ -664,9 +667,9 @@ func test() {
         BifyAssert.AnySyntaxError(@"
 func test(x: int) {
     switch (x) {
-        default:
+        default
             break;
-        default:
+        default
             break;
     }
 }
@@ -889,11 +892,11 @@ struct Vector3 : I1, I2 {
         const string code = """
             func test(x: int) {
                 switch (x) {
-                    case 1:
+                    case 1
                     {
                         val a: int = 10;
                     }
-                    default:
+                    default
                     {
                         val b: int = 0;
                     }
@@ -910,8 +913,33 @@ struct Vector3 : I1, I2 {
     }
 
     [Test]
+    public void Switch_CStyleWithColons_ParsesCleanly()
+    {
+        const string code = """
+            func classify(n: i32) -> i32 {
+                switch (n) {
+                    case 0:
+                        return 10;
+                    case 1:
+                        return 20;
+                    default:
+                        return 30;
+                }
+            }
+            """;
+        var module = Bify.Parse(code);
+        var fn = (AstFunctionDecl)module.ChildNodes[0];
+        var sw = (AstSwitch)fn.BlockNode.ChildNodes[0];
+        Assert.That(sw.Cases.Count, Is.EqualTo(2));
+        Assert.That(sw.Cases[0].BlockNode.ChildNodes.Count, Is.EqualTo(1));
+        Assert.That(sw.Cases[1].BlockNode.ChildNodes.Count, Is.EqualTo(1));
+        Assert.That(sw.DefaultNode, Is.Not.Null);
+        Assert.That(sw.DefaultNode.BlockNode.ChildNodes.Count, Is.EqualTo(1));
+    }
+
+    [Test]
     public void Negative_Switch_MissingParens()
     {
-        BifyAssert.ParseError("func test(x: int) { switch x { case 1: break; } }", DiagnosticKind.SYNTAX);
+        BifyAssert.ParseError("func test(x: int) { switch x { case 1 { break; } } }", DiagnosticKind.SYNTAX);
     }
 }

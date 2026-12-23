@@ -17,24 +17,23 @@ public static class TypeResolver
 {
     public static BifyType Resolve(AstNode? typeNode, CodeGenContext ctx)
     {
-        if (TryResolve(typeNode, ctx, out var resolvedType))
-        {
-            return resolvedType;
-        }
-
-        return typeNode switch
-        {
-            AstIdentifier id => FailIdentifier(id, ctx),
-            AstMemberAccess memberAccess => FailMemberType(memberAccess, ctx),
-            _ => ctx.Fail<BifyType>($"invalid type '{typeNode?.Token.Value}'", DiagnosticKind.UNKNOWN, typeNode!)
-        };
+        TryResolve(typeNode, ctx, strict: true, out var resolvedType);
+        return resolvedType!;
     }
 
     public static bool TryResolve(
         AstNode? typeNode,
         CodeGenContext ctx,
+        [NotNullWhen(true)] out BifyType? resolvedType) =>
+        TryResolve(typeNode, ctx, strict: false, out resolvedType);
+
+    private static bool TryResolve(
+        AstNode? typeNode,
+        CodeGenContext ctx,
+        bool strict,
         [NotNullWhen(true)] out BifyType? resolvedType)
     {
+        resolvedType = null;
         if (typeNode == null)
         {
             resolvedType = ctx.TypeRegistry.GetBifyType("void");
@@ -43,11 +42,11 @@ public static class TypeResolver
 
         return typeNode switch
         {
-            AstIdentifier id => TryResolveIdentifier(id.Name, ctx.ModuleContext.Name, ctx, out resolvedType),
-            AstMemberAccess memberAccess => TryResolveMemberType(memberAccess, ctx, out resolvedType),
-            AstUnaryOperator {Token.Type:TokenType.POINTER} astUnaryOperator => TryResolvePointer(astUnaryOperator.Operand, ctx, out resolvedType),
-            AstIndexOperator indexOp => TryResolveArray(indexOp.TargetNode, ctx, out resolvedType),
-            _ => FailTryResolve(out resolvedType)
+            AstIdentifier id => TryResolveIdentifier(id.Name, ctx.ModuleContext.Name, ctx, strict, id, out resolvedType),
+            AstMemberAccess memberAccess => TryResolveMemberType(memberAccess, ctx, strict, out resolvedType),
+            AstUnaryOperator { Token.Type: TokenType.POINTER } astUnaryOperator => TryResolvePointer(astUnaryOperator.Operand, ctx, strict, out resolvedType),
+            AstIndexOperator indexOp => TryResolveArray(indexOp.TargetNode, ctx, strict, out resolvedType),
+            _ => strict && ctx.Fail<bool>($"invalid type '{typeNode.Token.Value}'", DiagnosticKind.UNKNOWN, typeNode)
         };
     }
 
@@ -55,97 +54,106 @@ public static class TypeResolver
         string idName,
         string moduleName,
         CodeGenContext ctx,
+        [NotNullWhen(true)] out BifyType? resolvedType) =>
+        TryResolveIdentifier(idName, moduleName, ctx, strict: false, node: null, out resolvedType);
+
+    private static bool TryResolveIdentifier(
+        string idName,
+        string moduleName,
+        CodeGenContext ctx,
+        bool strict,
+        AstNode? node,
         [NotNullWhen(true)] out BifyType? resolvedType)
     {
+        resolvedType = null;
         if (ctx.TypeRegistry.TryGetType(idName, out var type))
         {
             resolvedType = type;
             return true;
         }
 
-        if (ctx.TypeRegistry.TryGetType(NameMangler.GenerateTypeName(moduleName, idName), out type)
-            && !IsPrivateType(type, ctx))
+        string mangled = NameMangler.GenerateTypeName(moduleName, idName);
+        if (ctx.TypeRegistry.TryGetType(mangled, out type))
         {
+            if (IsPrivateType(type, ctx))
+            {
+                if (strict)
+                    return ctx.Fail<bool>(
+                        $"cannot access private type '{type.Name}' in module '{((ICompositeType)type).ModuleName}'",
+                        DiagnosticKind.ATTRIBUTE,
+                        node!);
+                return false;
+            }
+
             resolvedType = type;
             return true;
         }
 
-        resolvedType = null;
+        if (strict)
+            return ctx.Fail<bool>($"unknown type '{idName}'", DiagnosticKind.NAME, node!);
+
         return false;
     }
 
     private static bool TryResolveMemberType(
         AstMemberAccess memberAccess,
         CodeGenContext ctx,
+        bool strict,
         [NotNullWhen(true)] out BifyType? resolvedType)
     {
+        resolvedType = null;
         if (memberAccess.Left is AstIdentifier modId && memberAccess.Right is AstIdentifier typeId)
         {
             string mangled = NameMangler.GenerateTypeName(modId.Name, typeId.Name);
-            if (ctx.TypeRegistry.TryGetType(mangled, out var type) && !IsPrivateType(type, ctx))
+            if (ctx.TypeRegistry.TryGetType(mangled, out var type))
             {
+                if (IsPrivateType(type, ctx))
+                {
+                    if (strict)
+                        return ctx.Fail<bool>(
+                            $"cannot access private type '{type.Name}' in module '{((ICompositeType)type).ModuleName}'",
+                            DiagnosticKind.ATTRIBUTE,
+                            memberAccess);
+                    return false;
+                }
+
                 resolvedType = type;
                 return true;
             }
+
+            if (strict)
+                return ctx.Fail<bool>($"unknown type '{modId.Name}.{typeId.Name}'", DiagnosticKind.NAME,
+                    memberAccess);
+
+            return false;
         }
 
-        resolvedType = null;
+        if (strict)
+            return ctx.Fail<bool>("invalid type expression", DiagnosticKind.UNKNOWN, memberAccess);
+
         return false;
     }
 
     public static bool TryResolveArray(
         AstNode targetNode,
         CodeGenContext ctx,
+        [NotNullWhen(true)] out BifyType? resolvedType) =>
+        TryResolveArray(targetNode, ctx, strict: false, out resolvedType);
+
+    private static bool TryResolveArray(
+        AstNode targetNode,
+        CodeGenContext ctx,
+        bool strict,
         [NotNullWhen(true)] out BifyType? resolvedType)
     {
-
-
-        if (TryResolve(targetNode, ctx, out var targetType))
-        {
-            resolvedType = ArrayHelper.GetOrCreateArrayType(ctx, targetType);
-            return true;
-        }
-        BifyDebug.Log("Dint resolved");
         resolvedType = null;
-        return false;
+        if (!TryResolve(targetNode, ctx, strict, out var targetType))
+            return false;
+
+        resolvedType = ArrayHelper.GetOrCreateArrayType(ctx, targetType);
+        return true;
     }
 
-    private static BifyType FailIdentifier(AstIdentifier id, CodeGenContext ctx)
-    {
-        BifyDebug.Log(ctx.TypeRegistry.ToString());
-        string mangled = NameMangler.GenerateTypeName(ctx.ModuleContext.Name, id.Name);
-
-        if (ctx.TypeRegistry.TryGetType(mangled, out var type) && IsPrivateType(type, ctx))
-        {
-            return ctx.Fail<BifyType>(
-                $"cannot access private type '{type.Name}' in module '{((ICompositeType)type).ModuleName}'",
-                DiagnosticKind.ATTRIBUTE,
-                id);
-        }
-
-        BifyDebug.Log(mangled);
-        return ctx.Fail<BifyType>($"unknown type '{id.Name}'", DiagnosticKind.NAME, id);
-    }
-
-    private static BifyType FailMemberType(AstMemberAccess memberAccess, CodeGenContext ctx)
-    {
-        if (memberAccess.Left is AstIdentifier modId && memberAccess.Right is AstIdentifier typeId)
-        {
-            string mangled = NameMangler.GenerateTypeName(modId.Name, typeId.Name);
-            if (ctx.TypeRegistry.TryGetType(mangled, out var type) && IsPrivateType(type, ctx))
-            {
-                return ctx.Fail<BifyType>(
-                    $"cannot access private type '{type.Name}' in module '{((ICompositeType)type).ModuleName}'",
-                    DiagnosticKind.ATTRIBUTE,
-                    memberAccess);
-            }
-
-            return ctx.Fail<BifyType>($"unknown type '{modId.Name}.{typeId.Name}'", DiagnosticKind.NAME,
-                memberAccess);
-        }
-
-        return ctx.Fail<BifyType>("invalid type expression", DiagnosticKind.UNKNOWN, memberAccess);
-    }
     public static PointerType ResolvePointer(AstNode targetNode, CodeGenContext ctx)
     {
         var innerType = Resolve(targetNode, ctx);
@@ -155,17 +163,15 @@ public static class TypeResolver
     private static bool TryResolvePointer(
         AstNode targetNode,
         CodeGenContext ctx,
+        bool strict,
         [NotNullWhen(true)] out BifyType? resolvedType)
     {
-
-        if (TryResolve(targetNode, ctx, out var innerType))
-        {
-            resolvedType = GetOrCreatePointerType(innerType, ctx);
-            return true;
-        }
-
         resolvedType = null;
-        return false;
+        if (!TryResolve(targetNode, ctx, strict, out var innerType))
+            return false;
+
+        resolvedType = GetOrCreatePointerType(innerType, ctx);
+        return true;
     }
 
     private static PointerType GetOrCreatePointerType(BifyType innerType, CodeGenContext ctx)
@@ -178,13 +184,8 @@ public static class TypeResolver
         }
 
         var pointerType = BifyType.CreatePointer(innerType, ctx);
-        ctx.TypeRegistry.Register(pointerName,  pointerType);
+        ctx.TypeRegistry.Register(pointerName, pointerType);
         return pointerType;
-    }
-    private static bool FailTryResolve(out BifyType? resolvedType)
-    {
-        resolvedType = null;
-        return false;
     }
 
     private static bool IsPrivateType(BifyType type, CodeGenContext ctx) =>
