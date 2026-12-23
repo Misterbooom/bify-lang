@@ -27,7 +27,7 @@ namespace BifyLang.Ast.Validators
 
             builder.Fail(
                 ErrorMessage.InvalidVariableType(typeNode?.Token.Value),
-                DiagnosticKind.SYNTAX,
+                DiagnosticKind.TYPE,
                 typeNode?.Token ?? assignmentToken
             );
         }

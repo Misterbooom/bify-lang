@@ -113,6 +113,10 @@ namespace BifyLang.Ast.Handlers
                 anchorToken,
                 $"expected type after '{anchorToken.Value}'"
             );
+            if (typeNode is AstPoison)
+            {
+                return new AstPoison(anchorToken);
+            }
             return anchorToken.Type == TokenType.AS
                 ? new AstCast(anchorToken, typeNode, left)
                 : new AstIs(anchorToken, typeNode, left);

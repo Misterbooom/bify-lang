@@ -230,8 +230,7 @@ internal class DeclarationParser(AstBuilder builder)
     {
         List<AstNode> parts = [];
         bool isUnion = false;
-        while (i < tokens.Count && tokens[i].Type is not (TokenType.ASSIGN or TokenType.SEMICOLON or TokenType.LCUR
-                   or TokenType.RPAREN or TokenType.COMMA))
+        while (i < tokens.Count && tokens[i].Type is TokenType.IDENTIFIER)
         {
             var part = ParseSingleType(builder, tokens, ref i, anchorToken, emptyMessage);
             if (i < tokens.Count && tokens[i].Type == TokenType.UNION)
@@ -249,6 +248,16 @@ internal class DeclarationParser(AstBuilder builder)
             {
                 return part;
             }
+        }
+
+        if (!isUnion)
+        {
+            if (parts.Count == 0)
+            {
+                builder.Error(emptyMessage, DiagnosticKind.SYNTAX, anchorToken);
+                return new AstPoison(anchorToken);
+            }
+            return parts[0];
         }
 
         return new AstUnionType(anchorToken, parts.ToArray());
