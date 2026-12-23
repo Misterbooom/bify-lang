@@ -19,15 +19,15 @@ namespace BifyLang.Ast.Validators
                 );
             }
 
-            if (typeNode != null && (typeNode is AstIdentifier or AstIndexOperator or AstMemberAccess ||
-                                     typeNode.Token.Type == TokenType.POINTER))
+            if (typeNode != null && (typeNode is AstIdentifier or AstIndexOperator or AstMemberAccess or AstUnionType ||
+                                     typeNode.Token.Type == TokenType.POINTER ))
             {
                 return;
             }
 
             builder.Fail(
                 ErrorMessage.InvalidVariableType(typeNode?.Token.Value),
-                DiagnosticKind.TYPE,
+                DiagnosticKind.SYNTAX,
                 typeNode?.Token ?? assignmentToken
             );
         }

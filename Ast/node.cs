@@ -436,5 +436,5 @@ public class AstFlag(Token token, List<AstNode> flags) : AstNode(token)
 public class AstUnionType(Token token, AstNode[] types) : AstNode(token)
 {
     public readonly AstNode[] Types = types;
-
+    protected override IEnumerable<(string Label, AstNode Node)> GetChildren()=>Types.Select(t => ("Type: ", t));
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Xml.XPath;
 using BifyLang.Exceptions;
 using BifyLang.Lexer;
 using BifyLang.Parser;
@@ -227,7 +228,30 @@ internal class DeclarationParser(AstBuilder builder)
     public static AstNode ParseType(
         AstBuilder builder, List<Token> tokens, ref int i, Token anchorToken, string emptyMessage)
     {
-        return ParseSingleType(builder, tokens, ref i, anchorToken, emptyMessage);
+        List<AstNode> parts = [];
+        bool isUnion = false;
+        while (i < tokens.Count && tokens[i].Type is not (TokenType.ASSIGN or TokenType.SEMICOLON or TokenType.LCUR
+                   or TokenType.RPAREN or TokenType.COMMA))
+        {
+            var part = ParseSingleType(builder, tokens, ref i, anchorToken, emptyMessage);
+            if (i < tokens.Count && tokens[i].Type == TokenType.UNION)
+            {
+                isUnion = true;
+                parts.Add(part);
+                anchorToken = tokens[i];
+                i++;
+            }
+            else if (isUnion)
+            {
+                parts.Add(part);
+            }
+            else
+            {
+                return part;
+            }
+        }
+
+        return new AstUnionType(anchorToken, parts.ToArray());
     }
 
     private static AstNode ParseSingleType(AstBuilder builder, List<Token> tokens, ref int i, Token anchorToken,
