@@ -50,7 +50,7 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 LLVMValueRef alloca = _ctx.BuildEntryAlloca(varType.Type, varName);
 
 
-                StoreInitialValue(alloca, varType, initialValue, isWeak);
+                StoreInitialValue(alloca, varType, initialValue, isWeak, varDecl);
                 _ctx.CurrentScope.Define(varName, alloca, varType, isConst, isWeak);
             }
         }
@@ -88,7 +88,7 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
         return (varType, initialValue);
     }
 
-    private void StoreInitialValue(LLVMValueRef alloca, BifyType varType, TypedValue? initialValue, bool isWeak)
+    private void StoreInitialValue(LLVMValueRef alloca, BifyType varType, TypedValue? initialValue, bool isWeak, AstNode fallbackNode)
     {
 
         if (initialValue.HasValue)
@@ -99,7 +99,10 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
             {
                 _ctx.HeapControl.BuildArcStoreInit(alloca, init, isWeak);
             }
-
+            else if (varType is UnionType unionType)
+            {
+                unionType.Init(_ctx, alloca, init, fallbackNode);
+            }
             else
             {
                 _ctx.Builder.BuildStore(init.Value, alloca);
@@ -108,6 +111,10 @@ public class VariableDeclGen(CodeGenContext ctx) : CodeGenBase(ctx)
         else if (varType.IsReference || varType is StructType)
         {
             _ctx.Builder.BuildStore(LLVMValueRef.CreateConstNull(varType.Type), alloca);
+        }
+        else if (varType is UnionType unionType)
+        {
+            _ctx.Fail("union type variables must be initialized", DiagnosticKind.TYPE, fallbackNode);
         }
     }
 

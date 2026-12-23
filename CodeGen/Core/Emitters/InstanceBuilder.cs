@@ -55,6 +55,8 @@ public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
                 [LLVMValueRef.CreateConstInt(_ctx.Context.Int64Type, i)]);
             if (itemType.IsReference)
                 _ctx.HeapControl.BuildArcStoreInit(gep, elements[i], isTargetWeak: false);
+            else if (itemType is UnionType unionType)
+               unionType.Init(_ctx, gep,  elements[i], null);
             else
                 _ctx.Builder.BuildStore(elements[i].Value, gep);
         }
@@ -96,6 +98,8 @@ public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
 
                     if (field.Type.IsReference)
                         ctx.HeapControl.BuildArcStoreInit(fieldPtr, initVal, field.IsWeak);
+                    else if (field.Type is UnionType unionType)
+                        unionType.Init(ctx, fieldPtr,  initVal, null);
                     else
                         ctx.Builder.BuildStore(initVal.Value, fieldPtr);
                 }

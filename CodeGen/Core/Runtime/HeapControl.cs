@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
@@ -55,6 +56,7 @@ public class HeapControl(CodeGenContext ctx)
                 "Attempted to track a temporary ARC reference outside of active TempScope."
             );
         }
+
         _tempScopes.Peek().Add(value);
     }
 
@@ -121,7 +123,6 @@ public class HeapControl(CodeGenContext ctx)
 
     private void DefineRawAlloc()
     {
-
         LLVMTypeRef[] paramTypes = [_ctx.Context.Int64Type];
         var funcType = LLVMTypeRef.CreateFunction(VoidPtrType, paramTypes);
         var funcVal = _ctx.Module.AddFunction("__bify_raw_alloc", funcType);
@@ -215,6 +216,7 @@ public class HeapControl(CodeGenContext ctx)
         LLVMValueRef[] args = [sizeVal, vtablePtr, CurrentLineVal];
         return _ctx.Builder.BuildCall2(_gcAlloc.funcType, _gcAlloc.funcValue, args, "inst_ptr");
     }
+
     public LLVMValueRef BuildRawAlloc(LLVMValueRef sizeVal)
     {
         LLVMValueRef[] args = [sizeVal];
@@ -226,15 +228,29 @@ public class HeapControl(CodeGenContext ctx)
         LLVMValueRef[] args = [ptr];
         _ctx.Builder.BuildCall2(_rawFree.funcType, _rawFree.funcValue, args);
     }
+
     public void BuildArcStoreInit(LLVMValueRef targetPtr, TypedValue value, bool isTargetWeak)
     {
         var (storeVal, _) = PrepareArcValue(value, isTargetWeak);
         _ctx.Builder.BuildStore(storeVal, targetPtr);
     }
 
-    public void BuildArcAssign(LLVMValueRef targetPtr, TypedValue value, bool isTargetWeak)
+    public void BuildArcAssign(
+        LLVMValueRef targetPtr,
+        TypedValue value,
+        bool isTargetWeak,
+        bool isUnion = false,
+        UnionType? unionType = null)
     {
         var (storeVal, _) = PrepareArcValue(value, isTargetWeak);
+        if (isUnion)
+        {
+            unionType!.Release(_ctx, targetPtr);
+            var payloadSlot = _ctx.Builder.BuildStructGEP2(unionType.Type, targetPtr, 1, "payloadSlot");
+            _ctx.Builder.BuildStore(storeVal, payloadSlot);
+            return;
+        }
+
         var oldVal = _ctx.Builder.BuildLoad2(VoidPtrType, targetPtr, "old_val");
         if (isTargetWeak)
             BuildReleaseWeak(oldVal);
@@ -243,13 +259,13 @@ public class HeapControl(CodeGenContext ctx)
 
         _ctx.Builder.BuildStore(storeVal, targetPtr);
     }
-
     private (LLVMValueRef StoreValue, bool WasTemp) PrepareArcValue(TypedValue value, bool isTargetWeak)
     {
         if (value.Type.Name == "null")
         {
             return (value.Value, false);
         }
+
         bool isTemp = ConsumeTemp(value.Value);
         if (!isTargetWeak)
         {
@@ -266,6 +282,7 @@ public class HeapControl(CodeGenContext ctx)
 
             return (value.Value, isTemp);
         }
+
         if (isTemp)
         {
             TrackTemp(value);

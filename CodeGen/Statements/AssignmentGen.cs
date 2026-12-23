@@ -37,14 +37,14 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             var currentVal = new TypedValue(_ctx.Builder.BuildLoad2(lValue.Type.Type, lValue.Pointer, "loaded_pointer"), lValue.Type);
             value = BinaryOpGen.EmitBinary(_ctx, binOp.Value, currentVal, value, assignmentOp);
-            StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: true);
+            StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: true, assignmentOp);
             return;
         }
 
-        StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: false);
+        StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: false, assignmentOp);
     }
 
-    private void StoreAssignedValue(LLVMValueRef pointer, BifyType type, TypedValue value, bool isWeak, bool allowCharFromInt)
+    private void StoreAssignedValue(LLVMValueRef pointer, BifyType type, TypedValue value, bool isWeak, bool allowCharFromInt, AstNode fallbackNode)
     {
         if (type.IsArcAssignableFrom(value.Type))
         {
@@ -56,6 +56,11 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
         TypedValue scalar = allowCharFromInt && type.IsInteger && value.Type.IsInteger
             ? TypeCaster.ExplicitCast(_ctx, value, type)
             : TypeCaster.ImplicitCast(_ctx, value, type);
+        if (type is UnionType unionType)
+        {
+            unionType.Store(_ctx, pointer, scalar, fallbackNode);
+            return;
+        }
         _ctx.Builder.BuildStore(scalar.Value, pointer);
     }
 

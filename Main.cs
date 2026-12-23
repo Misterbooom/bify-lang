@@ -13,7 +13,7 @@ namespace BifyLang;
 
 internal class Program
 {
-    static Task<int> Main(string[] args)
+    static int Main(string[] args)
     {
         Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -54,37 +54,39 @@ internal class Program
             linkOption
         };
 
-        rootCommand.SetAction(result =>
+        ParseResult parseResult = rootCommand.Parse(args);
+        if (parseResult.Action is not null || parseResult.Errors.Count > 0)
         {
-            FileInfo? input = result.GetValue(inputArgument);
-            if (input == null)
-            {
-                Console.WriteLine("No input file specified. Provide a file path to compile.");
-                return;
-            }
+            return parseResult.Invoke();
+        }
 
-            FileInfo? output = result.GetValue(outputOption);
-            bool exec = result.GetValue(execOption);
-            bool emitAst = result.GetValue(emitAstOption);
-            bool emitAstJson = result.GetValue(emitAstJsonOption);
-            bool emitTokens = result.GetValue(emitTokensOption);
-            bool emitTokensJson = result.GetValue(emitTokensJsonOption);
-            string[]? linkFiles = result.GetValue(linkOption);
+        FileInfo? input = parseResult.GetValue(inputArgument);
+        if (input == null)
+        {
+            Console.WriteLine("No input file specified. Provide a file path to compile.");
+            return 0;
+        }
 
-            var compilerFlags = CompilerFlags.NONE;
-            if (exec) compilerFlags |= CompilerFlags.EXECUTE;
-            if (emitAst) compilerFlags |= CompilerFlags.EMIT_AST;
-            if (emitAstJson) compilerFlags |= CompilerFlags.EMIT_AST_JSON;
-            if (emitTokens) compilerFlags |= CompilerFlags.EMIT_TOKENS;
-            if (emitTokensJson) compilerFlags |= CompilerFlags.EMIT_TOKENS_JSON;
+        FileInfo? output = parseResult.GetValue(outputOption);
+        bool exec = parseResult.GetValue(execOption);
+        bool emitAst = parseResult.GetValue(emitAstOption);
+        bool emitAstJson = parseResult.GetValue(emitAstJsonOption);
+        bool emitTokens = parseResult.GetValue(emitTokensOption);
+        bool emitTokensJson = parseResult.GetValue(emitTokensJsonOption);
+        string[]? linkFiles = parseResult.GetValue(linkOption);
 
-            string[]? extraObjectFiles = linkFiles is { Length: > 0 }
-                ? linkFiles
-                : null;
+        var compilerFlags = CompilerFlags.NONE;
+        if (exec) compilerFlags |= CompilerFlags.EXECUTE;
+        if (emitAst) compilerFlags |= CompilerFlags.EMIT_AST;
+        if (emitAstJson) compilerFlags |= CompilerFlags.EMIT_AST_JSON;
+        if (emitTokens) compilerFlags |= CompilerFlags.EMIT_TOKENS;
+        if (emitTokensJson) compilerFlags |= CompilerFlags.EMIT_TOKENS_JSON;
 
-            CompilationHelper.CompileFile(input.FullName, output?.FullName, compilerFlags, extraObjectFiles);
-        });
+        string[]? extraObjectFiles = linkFiles is { Length: > 0 }
+            ? linkFiles
+            : null;
 
-        return Task.FromResult(rootCommand.Parse(args).Invoke());
+        CompilationHelper.CompileFile(input.FullName, output?.FullName, compilerFlags, extraObjectFiles);
+        return 0;
     }
 }

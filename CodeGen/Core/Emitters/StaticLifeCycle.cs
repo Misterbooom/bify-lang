@@ -59,6 +59,8 @@ public class StaticLifeCycle(CodeGenContext ctx)
 
                         if (field.Type.IsReference)
                             _ctx.HeapControl.BuildArcStoreInit(field.GlobalValue, initVal, field.IsWeak);
+                        else if (field.Type is UnionType unionType)
+                            unionType.Init(ctx, field.Value, initVal, field.ValueNode);
                         else
                             _ctx.Builder.BuildStore(initVal.Value, field.GlobalValue);
                     }
@@ -75,9 +77,18 @@ public class StaticLifeCycle(CodeGenContext ctx)
 
     public void GenerateCleanUpStatics(ClassField[] staticFields)
     {
-        _ctx.Builder.PositionAtEnd(_cleanUpStatics.funcvalue.EntryBasicBlock);
-        foreach (var field in staticFields.Where(i => i is { IsPoison: false, IsStatic: true } && i.Type.IsReference))
+        var prevEntry = _ctx.FunctionEntry;
+        var entry = _cleanUpStatics.funcvalue.EntryBasicBlock;
+        _ctx.FunctionEntry = entry;
+        _ctx.Builder.PositionAtEnd(entry);
+        foreach (var field in staticFields.Where(i => i is { IsPoison: false, IsStatic: true } && (i.Type.IsReference || i.Type is UnionType)))
         {
+            if (field.Type is UnionType unionType)
+            {
+                unionType.Release(_ctx, field.GlobalValue);
+                continue;
+            }
+
             var objPtr = _ctx.Builder.BuildLoad2(field.Type.Type, field.GlobalValue, $"{field.Name}_cleanup");
             if (field.IsWeak)
                 _ctx.HeapControl.BuildReleaseWeak(objPtr);
@@ -85,6 +96,7 @@ public class StaticLifeCycle(CodeGenContext ctx)
                 _ctx.HeapControl.BuildReleaseStrong(objPtr);
         }
         _ctx.Builder.BuildRetVoid();
+        _ctx.FunctionEntry = prevEntry;
     }
     public void EmitCallInitStatics()
     {

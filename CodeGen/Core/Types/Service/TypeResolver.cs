@@ -1,5 +1,9 @@
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Dynamic;
+using System.Linq;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Class;
 using BifyLang.CodeGen.Core.Context;
@@ -10,6 +14,7 @@ using LLVMSharp;
 using LLVMSharp.Interop;
 using ArrayType = BifyLang.CodeGen.Core.Types.Data.ArrayType;
 using PointerType = BifyLang.CodeGen.Core.Types.Data.PointerType;
+using StructType = BifyLang.CodeGen.Core.Types.Data.StructType;
 
 namespace BifyLang.CodeGen.Core.Types.Service;
 
@@ -42,10 +47,13 @@ public static class TypeResolver
 
         return typeNode switch
         {
-            AstIdentifier id => TryResolveIdentifier(id.Name, ctx.ModuleContext.Name, ctx, strict, id, out resolvedType),
+            AstIdentifier id => TryResolveIdentifier(id.Name, ctx.ModuleContext.Name, ctx, strict, id,
+                out resolvedType),
             AstMemberAccess memberAccess => TryResolveMemberType(memberAccess, ctx, strict, out resolvedType),
-            AstUnaryOperator { Token.Type: TokenType.POINTER } astUnaryOperator => TryResolvePointer(astUnaryOperator.Operand, ctx, strict, out resolvedType),
+            AstUnaryOperator { Token.Type: TokenType.POINTER } astUnaryOperator => TryResolvePointer(
+                astUnaryOperator.Operand, ctx, strict, out resolvedType),
             AstIndexOperator indexOp => TryResolveArray(indexOp.TargetNode, ctx, strict, out resolvedType),
+            AstUnionType union => TryResolveUnion(union, ctx, strict, out resolvedType),
             _ => strict && ctx.Fail<bool>($"invalid type '{typeNode.Token.Value}'", DiagnosticKind.UNKNOWN, typeNode)
         };
     }
@@ -172,6 +180,135 @@ public static class TypeResolver
 
         resolvedType = GetOrCreatePointerType(innerType, ctx);
         return true;
+    }
+
+    private static bool TryResolveUnion(AstUnionType unionType, CodeGenContext ctx, bool strict,
+        [NotNullWhen(true)] out BifyType? resolvedType)
+    {
+        resolvedType = null;
+        List<BifyType> types = [];
+        for (var i = 0; i < unionType.Types.Length; i++)
+        {
+            if (TryResolve(unionType.Types[i], ctx, strict, out var type))
+            {
+                types.Add(type);
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        types.Sort((a, b) =>
+        {
+            int refCmp = b.IsReference.CompareTo(a.IsReference);
+            return refCmp != 0 ? refCmp : String.Compare(a.Name, b.Name, StringComparison.Ordinal);
+        });
+        var duplicates = types
+            .GroupBy(x => x)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToArray();
+        if (duplicates.Length != 0 && strict)
+        {
+            var names = $"'{string.Join("', '", duplicates.Select(d => d.Name))}'";
+            return ctx.Fail<bool>($"duplicated {(duplicates.Length == 1 ? "type" : "types:")} {names}",
+                DiagnosticKind.TYPE, unionType);
+        }
+
+        if (!CheckForInheritanceOverlap(ctx, types.ToArray(), unionType, strict))
+        {
+            return false;
+        }
+        ulong maxAlign = 0;
+        ulong maxSize = 0;
+        for (int i = 0; i < types.Count; i++)
+        {
+            ulong align = GetAlign(ctx, types[i]);
+            ulong size = ctx.GetAbiSize(types[i].Type);
+            if (align > maxAlign)
+                maxAlign = align;
+            if (size > maxSize)
+                maxSize = size;
+        }
+
+        var name = "union_" + string.Join("_", types.Select(t => t.Name));
+        if (ctx.TypeRegistry.TryGetType(name, out var t))
+        {
+            resolvedType = t;
+            return true;
+        }
+
+        var structType = ctx.Context.CreateNamedStruct(name);
+        LLVMTypeRef alignType;
+        switch (maxAlign)
+        {
+            case 1:
+                alignType = ctx.Context.Int8Type;
+                break;
+            case 2:
+                alignType = ctx.Context.Int16Type;
+                break;
+            case 4:
+                alignType = ctx.Context.Int32Type;
+                break;
+            case 8:
+                alignType = ctx.Context.Int64Type;
+                break;
+            default:
+                throw new InvalidOperationException($"unsupported alignment {maxAlign}");
+        }
+
+        var count = (maxSize + maxAlign - 1) / maxAlign;
+        structType.StructSetBody([ctx.Context.Int32Type, LLVMTypeRef.CreateArray(alignType, (uint)count)], false);
+        resolvedType = new UnionType(name, structType, types.ToArray(), maxSize, maxAlign);
+        ctx.TypeRegistry.Register(name, resolvedType);
+        return true;
+    }
+
+    private static bool CheckForInheritanceOverlap(CodeGenContext ctx, BifyType[] types, AstNode fallBackNode,
+        bool strict)
+    {
+        for (var i = 0; i < types.Length; i++)
+        {
+            if (types[i] is not ClassType a) continue;
+
+            for (var j = i + 1; j < types.Length; j++)
+            {
+                if (types[j] is not ClassType b) continue;
+
+                if (a.IsSubclassOf(b) || b.IsSubclassOf(a))
+                {
+                    if (strict)
+                        ctx.Fail($"overlapping union types '{a.Name}' and '{b.Name}'", DiagnosticKind.TYPE,
+                            fallBackNode);
+                    else
+                        return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static ulong GetAlign(CodeGenContext ctx, BifyType type)
+    {
+        if (type is StructType structType)
+        {
+            return structType.Fields.Max(i => GetAlign(ctx, i.Value.Type));
+        }
+
+        if (type is UnionType unionType)
+        {
+            return ulong.Max(4, unionType.InnerTypes.Max(i => GetAlign(ctx, i)));
+        }
+
+        if (type is ArrayType arrayType)
+        {
+            return ctx.GetAbiSize(arrayType.ItemType.Type);
+        }
+
+        return ctx.GetAbiSize(type.Type);
     }
 
     private static PointerType GetOrCreatePointerType(BifyType innerType, CodeGenContext ctx)

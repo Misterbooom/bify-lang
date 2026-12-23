@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.Exceptions;
@@ -10,6 +11,10 @@ public static class TypeCaster
 {
     public static bool CanImplicitCast(BifyType from, BifyType to)
     {
+        if (to is UnionType unionType)
+        {
+           return unionType.InnerTypes.Any(i => CanImplicitCast(from, i));
+        }
         if (from is ClassType fromClass && to is ClassType toClass)
             return fromClass.IsSubclassOf(toClass);
         if (from is StructType fromStruct && to is StructType toStruct)
@@ -83,6 +88,22 @@ public static class TypeCaster
 
     public static TypedValue ImplicitCast(CodeGenContext ctx, TypedValue value, BifyType targetType)
     {
+        if (targetType is UnionType unionType)
+        {
+            if (value.Type.Name == "null" && unionType.InnerTypes.Count(i => i.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind) > 1)
+            {
+                return ctx.Fail<TypedValue>("ambiguous null assignment", DiagnosticKind.TYPE);
+            }
+
+            for (var i = 0; i < unionType.InnerTypes.Length; i++)
+            {
+                if (CanImplicitCast(value.Type, unionType.InnerTypes[i]))
+                {
+                    return ImplicitCast(ctx, value, unionType.InnerTypes[i]);
+                }
+            }
+
+        }
         if (value.Type is ClassType valClass && targetType is ClassType tgtClass)
         {
             if (valClass.IsSubclassOf(tgtClass))

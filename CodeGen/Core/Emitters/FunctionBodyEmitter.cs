@@ -94,15 +94,23 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
         var thisVal = function.GetParam(0);
         foreach (var field in declaringClass.Fields.Values)
         {
-            if (field.IsPoison || field.IsStatic || !field.Type.IsReference || field.DeclaringType.FullName != declaringClass.FullName)
+            if (field.IsPoison || field.IsStatic || field.DeclaringType.FullName != declaringClass.FullName)
                 continue;
 
-            var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, declaringClass, thisVal, field);
-            var fieldVal = _ctx.Builder.BuildLoad2(field.Type.Type, fieldPtr, field.Name);
-            if (field.IsWeak)
-                _ctx.HeapControl.BuildReleaseWeak(fieldVal);
-            else
-                _ctx.HeapControl.BuildReleaseStrong(fieldVal);
+            if (field.Type.IsReference)
+            {
+                var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, declaringClass, thisVal, field);
+                var fieldVal = _ctx.Builder.BuildLoad2(field.Type.Type, fieldPtr, field.Name);
+                if (field.IsWeak)
+                    _ctx.HeapControl.BuildReleaseWeak(fieldVal);
+                else
+                    _ctx.HeapControl.BuildReleaseStrong(fieldVal);
+            }
+            else if (field.Type is UnionType unionType)
+            {
+                var fieldPtr = MemberResolver.ResolveFieldPtr(_ctx, declaringClass, thisVal, field);
+                unionType.Release(_ctx, fieldPtr);
+            }
         }
 
         EmitParentDestructorCall(declaringClass, thisVal);

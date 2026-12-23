@@ -91,6 +91,10 @@ public class Scope(Scope? parent = null)
                 else
                     ctx.HeapControl.BuildReleaseStrong(val);
             }
+            else if (sym.Type is UnionType unionType)
+            {
+                unionType.Release(ctx, sym.Pointer);
+            }
         }
     }
 
