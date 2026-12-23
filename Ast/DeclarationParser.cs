@@ -228,39 +228,18 @@ internal class DeclarationParser(AstBuilder builder)
     public static AstNode ParseType(
         AstBuilder builder, List<Token> tokens, ref int i, Token anchorToken, string emptyMessage)
     {
-        List<AstNode> parts = [];
-        bool isUnion = false;
-        while (i < tokens.Count && tokens[i].Type is TokenType.IDENTIFIER)
-        {
-            var part = ParseSingleType(builder, tokens, ref i, anchorToken, emptyMessage);
-            if (i < tokens.Count && tokens[i].Type == TokenType.UNION)
-            {
-                isUnion = true;
-                parts.Add(part);
-                anchorToken = tokens[i];
-                i++;
-            }
-            else if (isUnion)
-            {
-                parts.Add(part);
-            }
-            else
-            {
-                return part;
-            }
-        }
+        AstNode first = ParseSingleType(builder, tokens, ref i, anchorToken, emptyMessage);
+        if (i >= tokens.Count || tokens[i].Type != TokenType.UNION)
+            return first;
 
-        if (!isUnion)
+        Token unionTok = tokens[i];
+        List<AstNode> parts = [first];
+        while (i < tokens.Count && tokens[i].Type == TokenType.UNION)
         {
-            if (parts.Count == 0)
-            {
-                builder.Error(emptyMessage, DiagnosticKind.SYNTAX, anchorToken);
-                return new AstPoison(anchorToken);
-            }
-            return parts[0];
+            Token barTok = tokens[i++];
+            parts.Add(ParseSingleType(builder, tokens, ref i, barTok, "expected type after '|'"));
         }
-
-        return new AstUnionType(anchorToken, parts.ToArray());
+        return new AstUnionType(unionTok, parts.ToArray());
     }
 
     private static AstNode ParseSingleType(AstBuilder builder, List<Token> tokens, ref int i, Token anchorToken,
@@ -277,17 +256,26 @@ internal class DeclarationParser(AstBuilder builder)
         {
             return new AstPoison(tokens[i++]);
         }
-
+        if (tokens[i].Type == TokenType.LPAREN)
+        {
+            Token openParen = tokens[i++];
+            var nested = ParseType(builder, tokens, ref i, openParen, "expected type after '('");
+            if (i >= tokens.Count || tokens[i].Type != TokenType.RPAREN)
+            {
+                builder.Error($"expected ')' in type annotation", DiagnosticKind.SYNTAX, openParen);
+                return new AstPoison(openParen);
+            }
+            i++;
+            return ParsePostfixTypes(builder, tokens, ref i, nested);
+        }
         if (tokens[i].Type != TokenType.IDENTIFIER)
         {
             Token unexpected = tokens[i];
             builder.Error("invalid type annotation", DiagnosticKind.SYNTAX, unexpected);
             return new AstPoison(unexpected);
         }
-
         Token baseTok = tokens[i++];
         AstNode typeNode = new AstIdentifier(baseTok, baseTok.Value);
-
         while (i < tokens.Count && tokens[i].Type == TokenType.DOT)
         {
             Token dotTok = tokens[i++];
@@ -302,6 +290,11 @@ internal class DeclarationParser(AstBuilder builder)
             typeNode = new AstMemberAccess(dotTok, typeNode, new AstIdentifier(memberTok, memberTok.Value));
         }
 
+        return ParsePostfixTypes(builder, tokens, ref i, typeNode);
+    }
+
+    public static AstNode ParsePostfixTypes(AstBuilder builder, List<Token> tokens, ref int i, AstNode typeNode)
+    {
         while (i < tokens.Count)
         {
             Token tok = tokens[i];

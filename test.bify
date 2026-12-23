@@ -1,4 +1,4 @@
 func main() -> i32{
-  val d = b as ;
-     return 1;
+    mut un:(i32 | (i32 | i8)[]) | double[] = 12;
+    return 0;
 }
