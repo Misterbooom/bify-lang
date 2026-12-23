@@ -294,4 +294,20 @@ public class PanicTests : BifyTestBase
         Assert.That(ir, Does.Contain("panic.null_ref"));
         Assert.That(ir, Does.Contain("unreachable"));
     }
+
+    [Test]
+    public void E2E_RuntimePanic_ReportsBifySourceLineInsteadOfRuntimeCLine()
+    {
+        AssertPanic("""
+        private extern func __bify_raw_alloc(size: i64) -> i8*;
+
+        func main() -> i32 {
+            val x: i32 = 1;
+            unsafe {
+                val p = __bify_raw_alloc(-1);
+            }
+            return x;
+        }
+        """, "Out of memory during __bify_raw_alloc", 6);
+    }
 }

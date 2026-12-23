@@ -55,7 +55,7 @@ public partial class ArcAndCodeGenTests
             fn,
             "@__bify_gc_retainStrong(ptr %load_d2",
             "%old_val = load ptr, ptr %d",
-            "@__bify_gc_releaseStrong(ptr %old_val)",
+            "@__bify_gc_releaseStrong(ptr %old_val, i32 ",
             "store ptr %load_d2"
         );
     }
@@ -77,9 +77,9 @@ public partial class ArcAndCodeGenTests
             fn,
             "@__bify_gc_retainWeak(",
             "%cleanup_w = load ptr, ptr %w",
-            "@__bify_gc_releaseWeak(ptr %cleanup_w)",
+            "@__bify_gc_releaseWeak(ptr %cleanup_w, i32 ",
             "%cleanup_d = load ptr, ptr %d",
-            "@__bify_gc_releaseStrong(ptr %cleanup_d)",
+            "@__bify_gc_releaseStrong(ptr %cleanup_d, i32 ",
             "ret void"
         );
     }

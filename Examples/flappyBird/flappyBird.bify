@@ -1,0 +1,323 @@
+import "raylib";
+import "std/rand";
+import "std/str";
+static class Config {
+    public static val winW: i32 = 288;
+    public static val winH: i32 = 600;
+    public static val fps: i32 = 60;
+
+    public static val scrollSpeed: float = 140.0;
+    public static val gravity: float = 1000.0;
+    public static val jumpVel: float = -300.0;
+
+    public static val birdStartY: float = 200.0;
+    public static val birdScale: float = 1.5;
+    public static val animDelay: float = 0.12;
+
+    public static val spawnDelay: float = 1.6;
+    public static val maxPipes: i32 = 4;
+    public static val pipeMinY: i32 = 180;
+    public static val pipeMaxY: i32 = 420;
+}
+
+class Window {
+    public mut w: i32;
+    public mut h: i32;
+
+    public constructor(w: i32, h: i32, title: i8*, fps: i32) {
+        this.w = w;
+        this.h = h;
+        raylib.initWindow(w, h, title);
+        raylib.setTargetFps(fps);
+    }
+
+    public destructor() {
+        raylib.closeWindow();
+    }
+}
+
+class Texture {
+    public mut raw: raylib.Texture2D;
+    public mut w: i32;
+    public mut h: i32;
+
+    public constructor(path: i8*) {
+        raw = raylib.loadTexture(path);
+        w = raw.width;
+        h = raw.height;
+    }
+
+    public destructor() {
+        val zero: u32 = 0;
+        if (raw.id != zero) {
+            raylib.unloadTexture(raw);
+        }
+    }
+
+    public func draw(x: i32, y: i32) {
+        raylib.drawTexture(raw, x, y, raylib.Colors.white);
+    }
+
+    public func drawScaled(x: float, y: float, scale: float) {
+        raylib.drawTextureEx(raw, raylib.vec2(x, y), 0.0, scale, raylib.Colors.white);
+    }
+}
+
+class Ground {
+    private mut tex: Texture;
+    private mut offset: float = 0.0;
+    private mut speed: float;
+    public mut y: i32;
+
+    public constructor(path: i8*, winH: i32, speed: float) {
+        tex = new Texture(path);
+        y = winH - tex.h;
+        this.speed = speed;
+    }
+
+    public func update(dt: float) {
+        offset -= speed * dt;
+        val tileW = tex.w as float;
+        if (offset <= -tileW) {
+            offset += tileW;
+        }
+    }
+
+    public func draw(winW: i32) {
+        mut x = offset as i32;
+        while (x < winW) {
+            tex.draw(x, y);
+            x += tex.w;
+        }
+    }
+}
+
+class Bird {
+    private mut tex: Texture;
+    public mut pos: raylib.Vector2;
+    public mut vel: float = 0.0;
+    public mut scale: float;
+    public mut rot: float = 0.0;
+    private mut anims:Texture[] = [];
+    private mut animIndex:i32 = 0;
+    public constructor(anims:Texture[], winW: i32, y: float, scale: float){
+        this.anims = anims;
+        this.scale = scale;
+        tex = anims[0];
+        pos.y = y;
+        pos.x = (winW as float) / 2.0 - ((tex.w as float) * scale) / 2.0;
+    }
+
+    public func jump() {
+        rot = -25.0;
+        vel = Config.jumpVel;
+    }
+
+    public func update(dt: float, groundY: i32, ref mut animTimer:float) -> bool {
+        animTimer += dt;
+        if (animTimer > Config.animDelay){
+            animTimer = 0.0;
+            animIndex = (animIndex + 1) % 3; 
+            tex = anims[animIndex];
+        }
+        vel += Config.gravity * dt;
+        mut targetRot = vel * 0.15;
+        if (targetRot < -25.0) {
+            targetRot = -25.0;
+        }
+        if (targetRot > 90.0) { 
+            targetRot = 90.0;
+        }
+        rot += (targetRot - rot) * 10.0 * dt;
+        pos.y += vel * dt;
+        val maxY = (groundY as float) - (tex.h as float) * scale;
+        if (pos.y >= maxY) {
+            pos.y = maxY;
+            vel = 0.0;
+            return true;
+        }
+        if (pos.y < 0.0) {
+            pos.y = 0.0;
+            vel = 0.0;
+        }
+        return false;
+    }
+
+    public func reset(y: float) {
+        pos.y = y;
+        vel = 0.0;
+        rot = 0.0;
+    }
+
+    public func rect() -> raylib.Rectangle {
+        val pad = 4.0;
+        val w = (tex.w as float) * scale - pad * 2.0;
+        val h = (tex.h as float) * scale - pad * 2.0;
+        return raylib.rect(pos.x + pad, pos.y + pad, w, h);
+    }
+
+    public func draw() {
+       val w = (tex.w as float) * scale;
+       val h = (tex.h as float) * scale;
+       raylib.drawTexturePro(
+           tex.raw,
+           new raylib.Rectangle(x: 0.0, y: 0.0, width: tex.w as float, height: tex.h as float),
+           new raylib.Rectangle(x: pos.x + w / 2.0, y: pos.y + h / 2.0, width: w, height: h),
+           raylib.vec2(w / 2.0, h / 2.0),
+           rot,
+           raylib.Colors.white
+       ); 
+    }
+}
+class Pipe{
+    private mut tex:Texture;
+    public mut pos:raylib.Vector2;
+    public mut speed:float;
+    public mut rot:float;
+    public mut scale:float;
+    public mut checked:bool;
+    public mut isTop:bool;
+    constructor (tex:Texture,pos:raylib.Vector2,speed:float, scale:float,rot:float ){
+        this.scale = scale;
+        this.tex = tex;
+        this.speed = speed;
+        this.pos = pos;
+        this.rot = rot;
+    }
+    public func draw() {
+        val w = (tex.w as float) * scale;
+        val h = (tex.h as float) * scale;
+        if (isTop && pos.y > 0.0) {
+            raylib.drawTexturePro(
+                tex.raw,
+                new raylib.Rectangle(x: 0.0, y: (tex.h - 2) as float, width: tex.w as float, height: 2.0),
+                new raylib.Rectangle(x: pos.x, y: 0.0, width: w, height: pos.y + 1.0),
+                raylib.vec2(0.0, 0.0),
+                0.0,
+                raylib.Colors.white
+            );
+        }
+        raylib.drawTexturePro(
+            tex.raw,
+            new raylib.Rectangle(x: 0.0, y: 0.0, width: tex.w as float, height: tex.h as float),
+            new raylib.Rectangle(x: pos.x + w / 2.0, y: pos.y + h / 2.0, width: w, height: h),
+            raylib.vec2(w / 2.0, h / 2.0),
+            rot,
+            raylib.Colors.white
+        );
+    }
+    public func update(dt:float){
+        pos.x -= speed * dt;
+    }
+    public func rect() -> raylib.Rectangle {
+        return raylib.rect(pos.x, pos.y, (tex.w as float) * scale, (tex.h as float) * scale);
+    }
+}
+func spawnPipes(arr: Pipe[], tex: Texture, dt: float, ref mut timer: float) {
+    timer += dt;
+    if (arr.len >= Config.maxPipes || timer < Config.spawnDelay) {
+        return;
+    }
+    timer = 0.0;
+    val randY = rand.range(Config.pipeMinY, Config.pipeMaxY) as float;
+    val topPipe = new Pipe(tex, new raylib.Vector2(x: 320.0, y: randY - tex.h + 90.0), Config.scrollSpeed, 1.0, 180.0);
+    topPipe.isTop = true;
+    val bottomPipe = new Pipe(tex, new raylib.Vector2(x: 320.0, y: randY), Config.scrollSpeed, 1.0, 0.0);
+    arr.add(topPipe);
+    arr.add(bottomPipe);
+}
+
+func run(win: Window) {
+    val numsTex:Texture[] = [];
+    for (mut i = 0;i < 10;i++){
+        numsTex.add(new Texture(str.format("sprites/{}.png").i(i).finish().cstr()));
+    }
+    val ground = new Ground("sprites/base.png", win.h, Config.scrollSpeed);
+    val anims = [new Texture("sprites/yellowbird-downflap.png"), new Texture("sprites/yellowbird-midflap.png"), new Texture("sprites/yellowbird-upflap.png")];
+    val bird = new Bird(anims, win.w, Config.birdStartY, Config.birdScale);
+    val gameOverTex = new Texture("sprites/gameover.png");
+    val backgroundTex = new Texture("sprites/background-day.png");
+    mut pipeList: Pipe[] = [];
+    val pipeTexture = new Texture("sprites/pipe-green.png");
+    mut spawnTimer: float = Config.spawnDelay;
+    mut animTimer: float = 0.0;
+    mut gameOver = false;
+    mut score = 0;
+    val digitWidth = numsTex[0].w;
+    while (!raylib.windowShouldClose()) {
+        val dt = raylib.getFrameTime();
+
+        if (gameOver) {
+            if (raylib.isKeyPressed(raylib.Key.space) || raylib.isKeyPressed(raylib.Key.r)) {
+                bird.reset(Config.birdStartY);
+                while (pipeList.len > 0) {
+                    pipeList.remove(0);
+                }
+                spawnTimer = Config.spawnDelay;
+                animTimer = 0.0;
+                score = 0;
+                gameOver = false;
+            }
+        } else {
+            if (raylib.isKeyPressed(raylib.Key.space)) {
+                bird.jump();
+            }
+
+            ground.update(dt);
+            if (bird.update(dt, ground.y, ref animTimer)) {
+                gameOver = true;
+            }
+            spawnPipes(pipeList, pipeTexture, dt, ref spawnTimer);
+
+            val birdRect = bird.rect();
+            mut i = 0;
+            while (i < pipeList.len) {
+                pipeList[i].update(dt);
+                if (raylib.checkCollisionRecs(birdRect, pipeList[i].rect())) {
+                    gameOver = true;
+                }
+                
+                if (bird.pos.x > pipeList[i].pos.x && !pipeList[i].checked && !pipeList[i].isTop) {
+                    score++;
+                    pipeList[i].checked = true;
+                    println(score);
+                }
+                if (pipeList[i].pos.x < -(pipeTexture.w as float)) {
+                    pipeList.remove(i);
+                } else {
+                    i++;
+                }
+            }
+        }
+
+        raylib.beginDrawing();
+        raylib.clearBackground(raylib.Colors.skyBlue);
+        backgroundTex.draw(0,0);
+        for (mut j = 0; j < pipeList.len; j++) {
+            pipeList[j].draw();
+        }
+        bird.draw();
+        ground.draw(win.w);
+        raylib.drawFps(win.w - 90, 16);
+
+        if (gameOver) {
+            gameOverTex.draw(win.w / 2 - gameOverTex.w / 2, win.h / 2 - gameOverTex.h / 2 + 40);
+        }
+        mut tmp = score;
+        val endPos = win.w / 2;
+        mut i = 0;
+        while (tmp > 0){
+            val dTex = numsTex[tmp % 10];
+            tmp /= 10;
+            dTex.draw(endPos - i * digitWidth, 100);
+            i++;
+        }
+        raylib.endDrawing();
+    }
+}
+
+func main() -> i32 {
+    val win = new Window(Config.winW, Config.winH, "Flappy Bird", Config.fps);
+    run(win);
+    return 0;
+}

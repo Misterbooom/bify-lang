@@ -90,7 +90,8 @@ public class InstanceBuilder(CodeGenContext ctx) : CodeGenBase(ctx)
             {
                 using (ctx.HeapControl.BeginTempScope())
                 {
-                    var initVal = new ExpressionDispatcher(ctx).EmitExpression(field.ValueNode);
+                    var initVal = new ExpressionDispatcher(ctx).EmitExpression(field.ValueNode, field.Type);
+
                     initVal = TypeCaster.ImplicitCast(ctx, initVal, field.Type);
 
                     if (field.Type.IsReference)

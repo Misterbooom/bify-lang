@@ -815,4 +815,71 @@ struct Vector3 : I1, I2 {
         BifyAssert.ParseError("struct Bad { func m() {} val x: int; }", DiagnosticKind.SYNTAX);
         BifyAssert.ParseError("struct Bad { return 1; }", DiagnosticKind.SYNTAX);
     }
+
+    [Test]
+    public void TypeOperations_ParseType_QualifiedPointerAndArrayTypes()
+    {
+        const string code = """
+            func test(x: ptr) {
+                val a = x as mod.Type;
+                val b = x as int*;
+                val c = x as Foo**;
+                val d = x as int[];
+                val e = x as int[5];
+                val f = x as Foo*[3];
+                val g = x is mod.Type;
+                val h = x is int[5];
+            }
+            """;
+        var module = Bify.Parse(code);
+        var fn = (AstFunctionDecl)module.ChildNodes[0];
+        Assert.That(fn.BlockNode.ChildNodes.Count, Is.EqualTo(8));
+
+        var castQualified = (AstCast)((AstVarDecl)fn.BlockNode.ChildNodes[0]).AssignmentNode.Right;
+        Assert.That(castQualified.TypeNode, Is.InstanceOf<AstMemberAccess>());
+        AssertIdentifier(((AstMemberAccess)castQualified.TypeNode).Left, "mod");
+        AssertIdentifier(((AstMemberAccess)castQualified.TypeNode).Right, "Type");
+
+        var castPtr = (AstCast)((AstVarDecl)fn.BlockNode.ChildNodes[1]).AssignmentNode.Right;
+        Assert.That(castPtr.TypeNode, Is.InstanceOf<AstUnaryOperator>());
+        Assert.That(castPtr.TypeNode.Token.Type, Is.EqualTo(TokenType.POINTER));
+        AssertIdentifier(((AstUnaryOperator)castPtr.TypeNode).Operand, "int");
+
+        var castDoublePtr = (AstCast)((AstVarDecl)fn.BlockNode.ChildNodes[2]).AssignmentNode.Right;
+        var outerPtr = (AstUnaryOperator)castDoublePtr.TypeNode;
+        var innerPtr = (AstUnaryOperator)outerPtr.Operand;
+        AssertIdentifier(innerPtr.Operand, "Foo");
+
+        var castArr = (AstCast)((AstVarDecl)fn.BlockNode.ChildNodes[3]).AssignmentNode.Right;
+        Assert.That(castArr.TypeNode, Is.InstanceOf<AstIndexOperator>());
+        Assert.That(((AstIndexOperator)castArr.TypeNode).IndexNode, Is.Null);
+        AssertIdentifier(((AstIndexOperator)castArr.TypeNode).TargetNode, "int");
+
+        var castSizedArr = (AstCast)((AstVarDecl)fn.BlockNode.ChildNodes[4]).AssignmentNode.Right;
+        Assert.That(castSizedArr.TypeNode, Is.InstanceOf<AstIndexOperator>());
+        AssertInteger(((AstIndexOperator)castSizedArr.TypeNode).IndexNode, 5);
+        AssertIdentifier(((AstIndexOperator)castSizedArr.TypeNode).TargetNode, "int");
+
+        var castPtrArr = (AstCast)((AstVarDecl)fn.BlockNode.ChildNodes[5]).AssignmentNode.Right;
+        var ptrArr = (AstIndexOperator)castPtrArr.TypeNode;
+        AssertInteger(ptrArr.IndexNode, 3);
+        Assert.That(ptrArr.TargetNode, Is.InstanceOf<AstUnaryOperator>());
+        AssertIdentifier(((AstUnaryOperator)ptrArr.TargetNode).Operand, "Foo");
+
+        var isQualified = (AstIs)((AstVarDecl)fn.BlockNode.ChildNodes[6]).AssignmentNode.Right;
+        Assert.That(isQualified.TypeNode, Is.InstanceOf<AstMemberAccess>());
+
+        var isSizedArr = (AstIs)((AstVarDecl)fn.BlockNode.ChildNodes[7]).AssignmentNode.Right;
+        Assert.That(isSizedArr.TypeNode, Is.InstanceOf<AstIndexOperator>());
+        AssertInteger(((AstIndexOperator)isSizedArr.TypeNode).IndexNode, 5);
+    }
+
+    [TestCase("func test() { val x: mod. = 1; }", TestName = "ParseType_TrailingDot_Fails")]
+    [TestCase("func test() { val x: int[5 = 1; }", TestName = "ParseType_UnclosedBracket_Fails")]
+    [TestCase("func f() -> int extra {}", TestName = "ParseType_TrailingReturnTokens_Fails")]
+    [TestCase("func test(x: ptr) { val ok = x is ; }", TestName = "ParseType_EmptyIsType_Fails")]
+    public void ParseType_InvalidTypeSyntax_ReportsSyntaxError(string code)
+    {
+        BifyAssert.ParseError(code, DiagnosticKind.SYNTAX);
+    }
 }

@@ -284,12 +284,26 @@ public class BifyCompiler
                 if (string.IsNullOrEmpty(extraObj))
                     continue;
 
-                if (!File.Exists(extraObj))
+                if (File.Exists(extraObj))
+                {
+                    processInfo.ArgumentList.Add(extraObj);
+                }
+                else if (extraObj.StartsWith("-l"))
+                {
+                    processInfo.ArgumentList.Add(extraObj);
+                }
+                else if (!extraObj.Contains('/') && !extraObj.Contains('\\') &&
+                         !extraObj.EndsWith(".o") && !extraObj.EndsWith(".a") && !extraObj.EndsWith(".so"))
+                {
+                    processInfo.ArgumentList.Add($"-l{extraObj}");
+                }
+                else
+                {
                     throw new FileNotFoundException($"Could not find object file to link at '{extraObj}'.", extraObj);
-
-                processInfo.ArgumentList.Add(extraObj);
+                }
             }
         }
+        processInfo.ArgumentList.Add("-lm");
         processInfo.ArgumentList.Add("-o");
         processInfo.ArgumentList.Add(outputFilePath);
 

@@ -1,0 +1,79 @@
+import "std";
+
+private extern func rand() -> i32;
+private extern func srand(s: u32);
+private extern func time(t: ptr) -> i64;
+
+private static class State {
+    public static mut seeded: bool = false;
+}
+
+private func ensureSeed() {
+    if (!State.seeded) {
+        unsafe {
+            val now = time(null);
+            srand(now as u32);
+        }
+        State.seeded = true;
+    }
+}
+
+public func seed(s: u32) {
+    unsafe {
+        srand(s);
+    }
+    State.seeded = true;
+}
+
+public func next() -> i32 {
+    ensureSeed();
+    unsafe {
+        return rand();
+    }
+}
+
+public func range(min: i32, max: i32) -> i32 {
+    if (min > max) {
+        std.panic("rand min cannot be greater than max");
+        return min;
+    }
+    if (min == max) {
+        return min;
+    }
+
+    val span = (max as i64) - (min as i64) + 1;
+    val r = (next() as i64) % span;
+    return (min as i64 + r) as i32;
+}
+
+public func nextDouble() -> double {
+    val r = next() as double;
+    val maxVal = 2147483647 as double;
+    return r / maxVal;
+}
+
+public func nextFloat() -> float {
+    return nextDouble() as float;
+}
+
+public func rangeFloat(min: float, max: float) -> float {
+    if (min > max) {
+        std.panic("rand min cannot be greater than max");
+        return min;
+    }
+    return min + nextFloat() * (max - min);
+}
+
+public func nextBool() -> bool {
+    return next() % 2 == 0;
+}
+
+public func chance(prob: float) -> bool {
+    if (prob <= 0.0) {
+        return false;
+    }
+    if (prob >= 1.0) {
+        return true;
+    }
+    return nextFloat() < prob;
+}

@@ -37,7 +37,7 @@ internal class Program
         var emitAstJsonOption = new Option<bool>("emit-ast-json", aliases: ["--emit-ast-json"]);
         var emitTokensOption = new Option<bool>("emit-tokens", aliases: ["--emit-tokens"]);
         var emitTokensJsonOption = new Option<bool>("emit-tokens-json", aliases: ["--emit-tokens-json"]);
-        var linkOption = new Option<FileInfo[]>("link", aliases: ["--link", "-l"])
+        var linkOption = new Option<string[]>("link", aliases: ["--link", "-l"])
         {
             AllowMultipleArgumentsPerToken = true
         };
@@ -69,7 +69,7 @@ internal class Program
             bool emitAstJson = result.GetValue(emitAstJsonOption);
             bool emitTokens = result.GetValue(emitTokensOption);
             bool emitTokensJson = result.GetValue(emitTokensJsonOption);
-            FileInfo[]? linkFiles = result.GetValue(linkOption);
+            string[]? linkFiles = result.GetValue(linkOption);
 
             var compilerFlags = CompilerFlags.NONE;
             if (exec) compilerFlags |= CompilerFlags.EXECUTE;
@@ -79,7 +79,7 @@ internal class Program
             if (emitTokensJson) compilerFlags |= CompilerFlags.EMIT_TOKENS_JSON;
 
             string[]? extraObjectFiles = linkFiles is { Length: > 0 }
-                ? linkFiles.Select(f => f.FullName).ToArray()
+                ? linkFiles
                 : null;
 
             CompilationHelper.CompileFile(input.FullName, output?.FullName, compilerFlags, extraObjectFiles);

@@ -195,7 +195,7 @@ public static class ArgumentResolver
         var val = dispatcher.EmitExpression(expr, expectedType);
         if (expectStructAsPtr && val.Type is StructType structType)
         {
-            var alloc = ctx.Builder.BuildAlloca(structType.LlvmStructType);
+            var alloc = ctx.BuildEntryAlloca(structType.LlvmStructType, "extern_struct_tmp");
             ctx.Builder.BuildStore(val.Value, alloc);
             return new TypedValue(alloc, BifyType.CreatePointer(structType, ctx));
         }

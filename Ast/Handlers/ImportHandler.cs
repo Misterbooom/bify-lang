@@ -11,10 +11,10 @@ namespace BifyLang.Ast.Handlers
 
             if (Builder.IsAtEnd())
             {
-                Builder.Fail("Expected string path after 'import'.", DiagnosticKind.SYNTAX, token);
+                Builder.Fail("expected string path after 'import'.", DiagnosticKind.SYNTAX, token);
             }
 
-            Token pathToken = Builder.Consume(TokenType.STRING, "Expected string path after 'import'.");
+            Token pathToken = Builder.Consume(TokenType.STRING, "expected string path after 'import'.");
             AstString pathNode = new(pathToken, pathToken.Value);
 
             if (!Builder.IsAtEnd() && Builder.Peek().Type == TokenType.SEMICOLON)

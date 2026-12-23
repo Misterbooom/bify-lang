@@ -17,8 +17,8 @@ internal class DeclarationParser(AstBuilder builder)
         { TokenType.FUNCTION, DeclarationKind.FUNCTION },
         { TokenType.CLASS, DeclarationKind.CLASS },
         { TokenType.STRUCT, DeclarationKind.STRUCT },
-        {TokenType.CONSTRUCTOR, DeclarationKind.FUNCTION},
-        {TokenType.DESTRUCTOR, DeclarationKind.FUNCTION},
+        { TokenType.CONSTRUCTOR, DeclarationKind.FUNCTION },
+        { TokenType.DESTRUCTOR, DeclarationKind.FUNCTION },
     };
 
     public bool TryParseDeclaration(out DeclarationHeader header)
@@ -41,7 +41,7 @@ internal class DeclarationParser(AstBuilder builder)
             return TryBuildCtorOrDtor(tokens, i, keyToken, flags, out header);
 
         DeclarationKind kind = _kindMap[keyToken.Type];
-        BifyDebug.Log("Find kind: "  + kind);
+        BifyDebug.Log("Find kind: " + kind);
         if (kind == DeclarationKind.VARIABLE)
         {
             flags.Add(new AstIdentifier(keyToken, keyToken.Value));
@@ -58,9 +58,9 @@ internal class DeclarationParser(AstBuilder builder)
             DeclarationKind.VARIABLE => ParseVariableType(tokens, ref i, keyToken, out endIndex,
                 out bodyStartIndex),
             DeclarationKind.FUNCTION => ParseFunctionType(tokens, ref i, keyToken, out endIndex,
-                out  bodyStartIndex),
+                out bodyStartIndex),
             DeclarationKind.CLASS or DeclarationKind.STRUCT => ParseParent(tokens, ref i, keyToken, out endIndex,
-                out  bodyStartIndex),
+                out bodyStartIndex),
             _ => throw new InvalidOperationException("Unexpected declaration kind."),
         };
         header = new DeclarationHeader
@@ -92,7 +92,7 @@ internal class DeclarationParser(AstBuilder builder)
         new(flags.Count > 0 ? flags[0].Token : fallbackToken, flags);
 
     private static bool IsDeclarationKeyword(TokenType type) =>
-    _kindMap.ContainsKey(type);
+        _kindMap.ContainsKey(type);
 
     private bool TryBuildCtorOrDtor(
         List<Token> tokens, int i, Token ctorToken, List<AstNode> flags, out DeclarationHeader header)
@@ -124,6 +124,7 @@ internal class DeclarationParser(AstBuilder builder)
         };
         return true;
     }
+
     private AstIdentifier ParseName(List<Token> tokens, ref int i)
     {
         if (i < tokens.Count && tokens[i].Type == TokenType.IDENTIFIER)
@@ -133,9 +134,12 @@ internal class DeclarationParser(AstBuilder builder)
         }
 
         Token? unexpected = i < tokens.Count ? tokens[i] : null;
-        _builder.Error(unexpected is null
-            ? "expected declaration name"
-            : $"expected identifier, found '{unexpected.Value}'");
+        if (unexpected?.Type != TokenType.POISON)
+        {
+            _builder.Error(unexpected is null
+                ? "expected declaration name"
+                : $"expected identifier, found '{unexpected.Value}'");
+        }
 
         Token poison = unexpected ?? new Token(TokenType.POISON, "unknown");
         return new AstIdentifier(poison, string.Empty) { IsPoison = true };
@@ -149,22 +153,16 @@ internal class DeclarationParser(AstBuilder builder)
         if (i < tokens.Count && tokens[i].Type == TokenType.COLON)
         {
             Token colonTok = tokens[i++];
-            List<Token> typeTokens = [];
-
-            while (i < tokens.Count && tokens[i].Type is not (TokenType.ASSIGN or TokenType.SEMICOLON))
-            {
-                typeTokens.Add(tokens[i++]);
-            }
-
-            BifyDebug.Log("TypeTokens: " + typeTokens.TokensToString());
-            typeNode = ParseTypeTokens(_builder, typeTokens, colonTok, "Expected type after ':'.");
+            typeNode = ParseType(_builder, tokens, ref i, colonTok, "expected type after ':'");
         }
+
         endIndex = i;
         bodyStartIndex = -1;
         return typeNode;
     }
 
-    private AstNode? ParseParent(List<Token> tokens, ref int i, Token fallbackToken, out int endIndex, out int bodyStartIndex)
+    private AstNode? ParseParent(List<Token> tokens, ref int i, Token fallbackToken, out int endIndex,
+        out int bodyStartIndex)
     {
         if (i < tokens.Count && tokens[i].Type == TokenType.COLON)
         {
@@ -176,10 +174,12 @@ internal class DeclarationParser(AstBuilder builder)
             bodyStartIndex = i;
             return parent;
         }
+
         endIndex = i;
         bodyStartIndex = i;
         return null;
     }
+
     private AstNode ParseFunctionType(
         List<Token> tokens, ref int i, Token fallbackToken, out int endIndex, out int bodyStartIndex)
     {
@@ -195,7 +195,7 @@ internal class DeclarationParser(AstBuilder builder)
         else
         {
             _builder.Error(
-                "Expected '(' after function name.",
+                "expected '(' after function name",
                 DiagnosticKind.SYNTAX,
                 i < tokens.Count ? tokens[i] : fallbackToken
             );
@@ -207,76 +207,94 @@ internal class DeclarationParser(AstBuilder builder)
         if (i < tokens.Count && tokens[i].Type is TokenType.ARROW or TokenType.COLON)
         {
             Token arrowTok = tokens[i++];
-            List<Token> typeTokens = [];
-
-            while (i < tokens.Count && tokens[i].Type != TokenType.LCUR)
+            typeNode = ParseType(_builder, tokens, ref i, arrowTok, $"expected return type after '{arrowTok.Value}'");
+            if (i < tokens.Count && tokens[i].Type != TokenType.LCUR)
             {
-                typeTokens.Add(tokens[i++]);
+                _builder.Error($"unexpected token '{tokens[i].Value}' in type annotation", DiagnosticKind.SYNTAX,
+                    tokens[i]);
+                while (i < tokens.Count && tokens[i].Type != TokenType.LCUR)
+                    i++;
             }
-
-            typeNode = ParseTypeTokens(_builder, typeTokens, arrowTok, $"Expected return type after '{arrowTok.Value}'.");
         }
 
         bodyStartIndex = i;
         return typeNode;
     }
 
-    public static AstNode ParseTypeTokens(AstBuilder builder,List<Token> typeTokens, Token anchorToken, string emptyMessage)
+    public static AstNode ParseType(AstBuilder builder, Token anchorToken, string emptyMessage) =>
+        ParseType(builder, builder.Tokens, ref builder.TokenIndex, anchorToken, emptyMessage);
+
+    public static AstNode ParseType(
+        AstBuilder builder, List<Token> tokens, ref int i, Token anchorToken, string emptyMessage)
     {
-        if (typeTokens.Count == 0)
+        return ParseSingleType(builder, tokens, ref i, anchorToken, emptyMessage);
+    }
+
+    private static AstNode ParseSingleType(AstBuilder builder, List<Token> tokens, ref int i, Token anchorToken,
+        string emptyMessage)
+    {
+        if (i >= tokens.Count || tokens[i].Type is TokenType.ASSIGN or TokenType.SEMICOLON or TokenType.LCUR
+                or TokenType.RPAREN or TokenType.COMMA)
         {
             builder.Error(emptyMessage, DiagnosticKind.SYNTAX, anchorToken);
             return new AstPoison(anchorToken);
         }
 
-        int suffixStart = 0;
-        while (suffixStart < typeTokens.Count &&
-               typeTokens[suffixStart].Type is not (TokenType.MUL or TokenType.POINTER or TokenType.LBRACKET))
+        if (tokens[i].Type == TokenType.POISON)
         {
-            suffixStart++;
+            return new AstPoison(tokens[i++]);
         }
 
-        if (suffixStart == 0)
+        if (tokens[i].Type != TokenType.IDENTIFIER)
         {
-            builder.Error("Invalid type annotation.", DiagnosticKind.TYPE, typeTokens[0]);
-            return new AstPoison(typeTokens[0]);
+            Token unexpected = tokens[i];
+            builder.Error("invalid type annotation", DiagnosticKind.SYNTAX, unexpected);
+            return new AstPoison(unexpected);
         }
 
-        AstNode? typeNode = builder.ParseTokens(typeTokens[..suffixStart]);
-        if (typeNode == null)
+        Token baseTok = tokens[i++];
+        AstNode typeNode = new AstIdentifier(baseTok, baseTok.Value);
+
+        while (i < tokens.Count && tokens[i].Type == TokenType.DOT)
         {
-            builder.Error("Invalid type annotation.", DiagnosticKind.TYPE, typeTokens[0]);
-            return new AstPoison(typeTokens[0]);
+            Token dotTok = tokens[i++];
+            if (i >= tokens.Count || tokens[i].Type != TokenType.IDENTIFIER)
+            {
+                Token errTok = i < tokens.Count ? tokens[i] : dotTok;
+                builder.Error("invalid type annotation", DiagnosticKind.SYNTAX, errTok);
+                return new AstPoison(errTok);
+            }
+
+            Token memberTok = tokens[i++];
+            typeNode = new AstMemberAccess(dotTok, typeNode, new AstIdentifier(memberTok, memberTok.Value));
         }
 
-        int idx = suffixStart;
-        while (idx < typeTokens.Count)
+        while (i < tokens.Count)
         {
-            Token tok = typeTokens[idx];
+            Token tok = tokens[i];
             if (tok.Type is TokenType.MUL or TokenType.POINTER)
             {
                 Token ptrTok = new(TokenType.POINTER, "*") { Line = tok.Line, Column = tok.Column };
                 typeNode = new AstUnaryOperator(ptrTok, typeNode, true);
-                idx++;
+                i++;
             }
             else if (tok.Type == TokenType.LBRACKET)
             {
-                int closeIdx = FindClosing(typeTokens, idx, TokenType.LBRACKET, TokenType.RBRACKET);
+                int closeIdx = FindClosing(tokens, i, TokenType.LBRACKET, TokenType.RBRACKET);
                 if (closeIdx < 0)
                 {
-                    builder.Error("Expected ']' in array type.", DiagnosticKind.SYNTAX, tok);
+                    builder.Error("expected ']' in array type", DiagnosticKind.SYNTAX, tok);
                     return new AstPoison(tok);
                 }
 
-                List<Token> innerTokens = typeTokens[(idx + 1)..closeIdx];
+                List<Token> innerTokens = tokens[(i + 1)..closeIdx];
                 AstNode? indexNode = innerTokens.Count > 0 ? builder.ParseTokens(innerTokens) : null;
                 typeNode = new AstIndexOperator(indexNode, typeNode);
-                idx = closeIdx + 1;
+                i = closeIdx + 1;
             }
             else
             {
-                builder.Error($"Unexpected token '{tok.Value}' in type annotation.", DiagnosticKind.TYPE, tok);
-                return new AstPoison(tok);
+                break;
             }
         }
 

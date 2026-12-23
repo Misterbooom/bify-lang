@@ -108,25 +108,14 @@ namespace BifyLang.Ast.Handlers
 
         public AstNode ParseTypeOperations(AstNode left, Token anchorToken)
         {
-            List<Token> typeTokens = [];
-            while (!Builder.IsAtEnd())
-            {
-                if (Builder.Tokens[Builder.TokenIndex].Type is TokenType.IDENTIFIER
-                    or TokenType.DOT
-                    or TokenType.MUL
-                    or TokenType.LBRACKET
-                    or TokenType.RBRACKET)
-                {
-                    typeTokens.Add(Builder.Tokens[Builder.TokenIndex++]);
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            AstNode typeNode = DeclarationParser.ParseTypeTokens(Builder, typeTokens, anchorToken, "'as' require type");
-            return anchorToken.Type == TokenType.AS ? new AstCast(anchorToken, typeNode, left): new AstIs(anchorToken, typeNode, left);
+            AstNode typeNode = DeclarationParser.ParseType(
+                Builder,
+                anchorToken,
+                $"expected type after '{anchorToken.Value}'"
+            );
+            return anchorToken.Type == TokenType.AS
+                ? new AstCast(anchorToken, typeNode, left)
+                : new AstIs(anchorToken, typeNode, left);
         }
         private AstNode ParseParenthesizedExpression()
         {

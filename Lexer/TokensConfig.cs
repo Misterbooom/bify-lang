@@ -71,6 +71,7 @@ namespace BifyLang.Lexer
             { '%', TokenType.MOD },
             { '<', TokenType.LT },
             { '>', TokenType.GT },
+            {'|', TokenType.UNION},
             { '!', TokenType.NOT },
         };
 

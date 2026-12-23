@@ -43,19 +43,12 @@ public class ModulePoolCollector(CodeGenContext ctx) : CodeGenBase(ctx)
                 if (seenNonImport)
                     Fail("imports must be at top of file", DiagnosticKind.IMPORT, importNode);
 
-                string basePath = Path.GetDirectoryName(currentFilePath) ?? "";
-                string fullPath = string.IsNullOrEmpty(basePath)
-                    ? Path.GetFullPath(importNode.Path)
-                    : Path.GetFullPath(Path.Combine(basePath, importNode.Path));
+                string fullPath = ResolveImportPath(importNode.Path, currentFilePath);
+                if (!File.Exists(fullPath))
+                    Fail($"module file not found '{fullPath}'", DiagnosticKind.IMPORT, importNode);
 
                 if (!_visitedPaths.Add(fullPath))
                     continue;
-                if (!fullPath.EndsWith(".bify") && !fullPath.EndsWith("/"))
-                {
-                    fullPath += ".bify";
-                }
-                if (!File.Exists(fullPath))
-                    Fail($"module file not found '{fullPath}'", DiagnosticKind.IMPORT, importNode);
 
                 AstModule importedAst = CompilationHelper.ParseToAst(fullPath, _ctx.Diagnostics);
 
@@ -70,5 +63,75 @@ public class ModulePoolCollector(CodeGenContext ctx) : CodeGenBase(ctx)
                 seenNonImport = true;
             }
         }
+    }
+
+    private static string ResolveImportPath(string importPath, string currentFilePath)
+    {
+        string normalized = importPath;
+        if (!normalized.EndsWith(".bify") && !normalized.EndsWith("/"))
+            normalized += ".bify";
+
+        string basePath = Path.GetDirectoryName(currentFilePath) ?? "";
+        string localPath = string.IsNullOrEmpty(basePath)
+            ? Path.GetFullPath(normalized)
+            : Path.GetFullPath(Path.Combine(basePath, normalized));
+
+        if (File.Exists(localPath))
+            return localPath;
+
+        if (TryResolveStdPath(normalized, out string stdFile))
+            return stdFile;
+
+        return localPath;
+    }
+
+    private static bool TryResolveStdPath(string normalizedImport, out string stdFile)
+    {
+        stdFile = string.Empty;
+        string? relative = null;
+        if (normalizedImport == "std.bify")
+        {
+            relative = "std.bify";
+        }
+        else if (normalizedImport.StartsWith("std/") || normalizedImport.StartsWith("std\\"))
+        {
+            relative = normalizedImport[4..];
+        }
+
+        if (relative == null)
+            return false;
+
+        string? stdDir = FindStdDirectory();
+        if (stdDir == null)
+            return false;
+
+        string candidate = Path.GetFullPath(Path.Combine(stdDir, relative));
+        if (!File.Exists(candidate))
+            return false;
+
+        stdFile = candidate;
+        return true;
+    }
+
+    private static string? FindStdDirectory()
+    {
+        string? envDir = Environment.GetEnvironmentVariable("BIFY_STD_PATH");
+        if (!string.IsNullOrWhiteSpace(envDir) && Directory.Exists(envDir))
+            return envDir;
+
+        string cwdStd = Path.Combine(Directory.GetCurrentDirectory(), "std");
+        if (Directory.Exists(cwdStd))
+            return cwdStd;
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            string candidate = Path.Combine(dir.FullName, "std");
+            if (Directory.Exists(candidate))
+                return candidate;
+            dir = dir.Parent;
+        }
+
+        return null;
     }
 }
