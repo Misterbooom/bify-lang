@@ -1,14 +1,16 @@
-class MyClass{
-    public val a:i32 = 12;
-}
 
+struct FuckingStruct{
+    val a:i32|i8*;
+}
+class FuckingClass{
+    public val a:i32|i8*;
+    constructor(a:i32|i8*){
+        this.a = a;
+   } 
+}
 func main() -> i32{
-    mut b:i32|i8*|MyClass = new MyClass();
-    b = 12;
-    switch(b){
-        case MyClass as var {
-            println("Oh fuck its myclass", " ", var.a);
-        }
+    val penis = new FuckingClass(a:12); 
+    switch(penis.a){
         case i32 as int{
             println("oh watafuck maybe its integero ohoho");
         }

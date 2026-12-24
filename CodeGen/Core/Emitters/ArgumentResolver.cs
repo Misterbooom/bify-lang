@@ -200,7 +200,6 @@ public static class ArgumentResolver
             return new TypedValue(alloc, BifyType.CreatePointer(structType, ctx));
         }
 
-        BifyDebug.Log($"val: {val}");
         return val;
     }
 
@@ -211,6 +210,12 @@ public static class ArgumentResolver
                 DiagnosticKind.TYPE, node);
 
         var castVal = TypeCaster.ImplicitCast(ctx, arg.Value, param.Type);
+        if (param.Type is UnionType unionType)
+        {
+            var alloc = ctx.BuildEntryAlloca(unionType.Type, "tempUnion");
+            unionType.Init(ctx, alloc, castVal, node);
+            castVal = new TypedValue(ctx.Builder.BuildLoad2(unionType.Type, alloc, "loadUn" ), unionType);
+        }
         return arg with { Value = castVal };
     }
 

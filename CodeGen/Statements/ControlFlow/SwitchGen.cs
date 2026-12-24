@@ -62,13 +62,6 @@ public class SwitchGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 _ctx.Builder.BuildStore(exprVal.Value, alloca);
                 _ctx.CurrentScope.Define("$switch_subj", alloca, exprVal.Type, isConstant: true);
             }
-            else if (exprVal.Type is UnionType && exprVal.Value.TypeOf.Kind != LLVMTypeKind.LLVMPointerTypeKind)
-            {
-                var alloca = _ctx.BuildEntryAlloca(exprVal.Type.Type, "switch_subj");
-                _ctx.Builder.BuildStore(exprVal.Value, alloca);
-                _ctx.CurrentScope.Define("$switch_subj", alloca, exprVal.Type, isConstant: true);
-                exprVal = new TypedValue(alloca, exprVal.Type);
-            }
         }
 
         return exprVal;
@@ -131,8 +124,7 @@ public class SwitchGen(CodeGenContext ctx) : CodeGenBase(ctx)
             cases[i] = (tagVal, caseBlock, type, id.Name);
         }
 
-        var tagSlot = _ctx.Builder.BuildStructGEP2(unionType.Type, exprVal.Value, 0, "tagSlot");
-        var val = _ctx.Builder.BuildLoad2(_ctx.Context.Int32Type, tagSlot, "tag");
+        var val = _ctx.Builder.BuildExtractValue(exprVal.Value, 0, "tag");
         var switchInst = _ctx.Builder.BuildSwitch(val, defaultBlock, (uint)cases.Length);
 
         for (int i = 0; i < cases.Length; i++)
@@ -146,8 +138,10 @@ public class SwitchGen(CodeGenContext ctx) : CodeGenBase(ctx)
             using (_ctx.EnterScope())
             {
                 var alloc = _ctx.BuildEntryAlloca(type.Type, varName);
-                var payloadSlot = _ctx.Builder.BuildStructGEP2(unionType.Type, exprVal.Value, 1, "payloadSlot");
-                var payload = _ctx.Builder.BuildLoad2(type.Type, payloadSlot, "payloadLoad");
+                var rawPayload = _ctx.Builder.BuildExtractValue(exprVal.Value, 1, "rawPayload");
+                var payloadBuf = _ctx.BuildEntryAlloca(rawPayload.TypeOf, "payloadBuf");
+                _ctx.Builder.BuildStore(rawPayload, payloadBuf);
+                var payload = _ctx.Builder.BuildLoad2(type.Type, payloadBuf, "payloadLoad");
                 if (type.IsReference)
                     _ctx.HeapControl.BuildRetainStrong(payload);
                 _ctx.Builder.BuildStore(payload, alloc);

@@ -32,6 +32,10 @@ public static class ClassMemberCollector
 
 
         var type = TypeResolver.Resolve(varDecl.Type, ctx);
+        if (type is UnionType unionType && !fieldFlags.HasFlag(FieldFlags.CONST))
+        {
+            ctx.Fail("union types field must be initialized", DiagnosticKind.TYPE, varDecl);
+        }
         VisibilityChecker.CheckField(ctx, classType, accessLevel, type, varDecl);
         if (fieldFlags.HasFlag(FieldFlags.STATIC))
         {

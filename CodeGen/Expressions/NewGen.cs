@@ -76,6 +76,11 @@ public class NewGen(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             MemberResolver.CheckAccess(_ctx, type, structField.AccessLevel, structField.Name);
             var ptr = MemberResolver.ResolveFieldPtr(_ctx, type, instancePtr, structField);
+            if (structField.Type is UnionType unionType)
+            {
+                unionType.Init(_ctx, ptr, argumentInfo.Value,  structField.ValueNode);
+                continue;
+            }
             _ctx.Builder.BuildStore(argumentInfo!.Value.Value, ptr);
 
         }

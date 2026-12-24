@@ -11,6 +11,10 @@ public static class TypeCaster
 {
     public static bool CanImplicitCast(BifyType from, BifyType to)
     {
+        if (from is UnionType fromUnion && to is UnionType toUnion)
+        {
+            return fromUnion.Name == toUnion.Name;
+        }
         if (to is UnionType unionType)
         {
            return unionType.InnerTypes.Any(i => CanImplicitCast(from, i));

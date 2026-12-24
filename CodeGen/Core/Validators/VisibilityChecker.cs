@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
@@ -22,7 +23,10 @@ public static class VisibilityChecker
 
         if (memberAccess is not (AccessLevel.PUBLIC or AccessLevel.PROTECTED))
             return false;
-
+        if (type is UnionType unionType && unionType.InnerTypes.Any(IsPrivateType))
+        {
+            return true;
+        }
         return IsPrivateType(type);
     }
 

@@ -31,6 +31,12 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
     public void Init(CodeGenContext ctx, LLVMValueRef alloca, TypedValue val, AstNode? fallbackNode)
     {
+        if (val.Type is UnionType unionType && unionType.Name == Name)
+        {
+            unionType.Retain(ctx, val.Value);
+            ctx.Builder.BuildStore(val.Value, alloca);
+            return;
+        }
         var tag = ResolveTag(ctx, val, fallbackNode);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
         var payloadSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 1, "payloadSlot");
@@ -45,6 +51,13 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
     public void Store(CodeGenContext ctx, LLVMValueRef alloca, TypedValue val, AstNode fallbackNode)
     {
+        if (val.Type is UnionType unionType && unionType.Name == Name)
+        {
+            Release(ctx, alloca);
+            unionType.Retain(ctx, val.Value);
+            ctx.Builder.BuildStore(val.Value, alloca);
+            return;
+        }
         var tag = ResolveTag(ctx, val, fallbackNode);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
         if (val.Type.IsReference)

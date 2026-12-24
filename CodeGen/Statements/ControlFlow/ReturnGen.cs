@@ -11,7 +11,6 @@ namespace BifyLang.CodeGen.Statements.ControlFlow;
 
 public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
 {
-
     public void EmitReturn(AstReturn astReturn)
     {
         TypedValue? returnValue = null;
@@ -21,7 +20,8 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
             var expr = new ExpressionDispatcher(_ctx);
             using (_ctx.HeapControl.BeginTempScope())
             {
-                returnValue = TypeCaster.ImplicitCast(_ctx, expr.EmitExpression(astReturn.ArgumentsNode, ctx.FunctionReturnType),
+                returnValue = TypeCaster.ImplicitCast(_ctx,
+                    expr.EmitExpression(astReturn.ArgumentsNode, ctx.FunctionReturnType),
                     _ctx.FunctionReturnType);
                 if (returnValue.Value.IsReference)
                 {
@@ -39,6 +39,25 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
                         }
                     }
                 }
+
+                if (_ctx.FunctionReturnType is UnionType unionType)
+                {
+                    if (returnValue.Value.Type is UnionType retType && retType.Name == unionType.Name)
+                    {
+                        if (unionType.HasArc && astReturn.ArgumentsNode is not AstCall)
+                        {
+                            var alloc = _ctx.BuildEntryAlloca(unionType.Type, "retUnion");
+                            _ctx.Builder.BuildStore(returnValue.Value.Value, alloc);
+                            unionType.Retain(_ctx, alloc);
+                        }
+                    }
+                    else
+                    {
+                        var alloc = _ctx.BuildEntryAlloca(unionType.Type, "retUnion");
+                        unionType.Init(_ctx, alloc, returnValue.Value, astReturn.ArgumentsNode);
+                        returnValue = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloc, "loadUnion"), unionType);
+                    }
+                }
             }
         }
 
@@ -50,6 +69,7 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
             return;
         }
+
         if (!returnValue.HasValue)
             _ctx.Builder.BuildRetVoid();
         else

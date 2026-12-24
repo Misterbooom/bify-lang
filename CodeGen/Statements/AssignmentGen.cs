@@ -18,10 +18,6 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
     public void EmitAssign(AstAssignmentOperator assignmentOp)
     {
         var lValue = new LValueResolver(_ctx).ResolveLValue(assignmentOp.IdentifierNode);
-        if (lValue.IsConstant)
-            Fail("cannot assign to constant", DiagnosticKind.TYPE, assignmentOp);
-
-        TypedValue value = new ExpressionDispatcher(_ctx).EmitExpression(assignmentOp.ValueNode, lValue.Type);
 
         TokenType? binOp = assignmentOp.Token.Type switch
         {
@@ -33,6 +29,18 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
             _ => Fail<TokenType?>($"unsupported assignment op '{assignmentOp.Token.Value}'", DiagnosticKind.SYNTAX, assignmentOp)
         };
 
+        bool canInitConstField =
+            binOp == null &&
+            _ctx.CurrentScope.IsConstructor &&
+            lValue.Field is { IsStatic: false } &&
+            lValue.DeclaringType?.FullName == _ctx.CurrentCompositeType?.FullName;
+
+        if (lValue.IsConstant && !canInitConstField)
+            Fail("cannot assign to constant", DiagnosticKind.TYPE, assignmentOp);
+
+        TypedValue value = new ExpressionDispatcher(_ctx).EmitExpression(assignmentOp.ValueNode, lValue.Type);
+
+
         if (binOp.HasValue)
         {
             var currentVal = new TypedValue(_ctx.Builder.BuildLoad2(lValue.Type.Type, lValue.Pointer, "loaded_pointer"), lValue.Type);
@@ -41,10 +49,10 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return;
         }
 
-        StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: false, assignmentOp);
+        StoreAssignedValue(lValue.Pointer, lValue.Type, value, lValue.IsWeak, allowCharFromInt: false, assignmentOp, lValue.IsConstant && canInitConstField);
     }
 
-    private void StoreAssignedValue(LLVMValueRef pointer, BifyType type, TypedValue value, bool isWeak, bool allowCharFromInt, AstNode fallbackNode)
+    private void StoreAssignedValue(LLVMValueRef pointer, BifyType type, TypedValue value, bool isWeak, bool allowCharFromInt, AstNode fallbackNode, bool init = false)
     {
         if (type.IsArcAssignableFrom(value.Type))
         {
@@ -58,7 +66,11 @@ public class AssignmentGen(CodeGenContext ctx) : CodeGenBase(ctx)
             : TypeCaster.ImplicitCast(_ctx, value, type);
         if (type is UnionType unionType)
         {
-            unionType.Store(_ctx, pointer, scalar, fallbackNode);
+            if (init)
+                unionType.Init(_ctx, pointer, scalar, fallbackNode);
+            else
+                unionType.Store(_ctx, pointer, scalar, fallbackNode);
+
             return;
         }
         _ctx.Builder.BuildStore(scalar.Value, pointer);

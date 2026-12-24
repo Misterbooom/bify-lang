@@ -77,6 +77,11 @@ public class StructLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
                 continue;
             if (field.Type is StructType nested && HasCycle(nested, visiting, visited))
                 return true;
+            if (field.Type is UnionType union &&
+                union.InnerTypes.Any(i => i is StructType st && HasCycle(st, visiting, visited)))
+            {
+                return true;
+            }
         }
 
         visiting.Remove(current.FullName);
@@ -93,20 +98,22 @@ public class StructLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             var parentName = ClassDependencyResolver.ResolveParentName(_ctx, structNode.ParentNode, module.Name);
             if (!string.IsNullOrEmpty(parentName))
             {
-
                 _ctx.TypeRegistry.RegisterPoison(mangledName);
-                return Fail<StructType>("Structs cannot inherit from other types.", DiagnosticKind.TYPE, structNode.ParentNode);
+                return Fail<StructType>("Structs cannot inherit from other types.", DiagnosticKind.TYPE,
+                    structNode.ParentNode);
             }
 
             var structType = new StructType(rawName, mangledName, _ctx.Context.CreateNamedStruct(mangledName),
                 module.Name)
             {
-                Flags = MemberResolver.ResolveTypeFlags(ctx,structNode),
+                Flags = MemberResolver.ResolveTypeFlags(ctx, structNode),
             };
             if (_ctx.TypeRegistry.TryGetType(mangledName, out var _))
             {
-                Error($"Struct with name '{rawName}' already exists in module '{module.Name}'.", DiagnosticKind.NAME, structNode.NameNode);
+                Error($"Struct with name '{rawName}' already exists in module '{module.Name}'.", DiagnosticKind.NAME,
+                    structNode.NameNode);
             }
+
             BifyDebug.Log($"Adding struct with name '{mangledName}'.");
             _ctx.TypeRegistry.Register(mangledName, structType);
             _ctx.ModuleContext.TypesInfo[mangledName] = structType;
@@ -138,11 +145,12 @@ public class StructLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             }
 
             var field = ClassMemberCollector.CollectFieldOrPoison(varDecl, _ctx, structType, name, nextIndex);
-            if (field.Type is ReferenceType)
+            if (field.Type is ReferenceType || field.Type is UnionType union && union.HasArc)
             {
                 Error("Structs cannot contain reference fields.", DiagnosticKind.TYPE, varDecl);
                 continue;
             }
+
 
             nextIndex++;
             structType.Fields.Add(name, field);
@@ -196,7 +204,6 @@ public class StructLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 
     private void FinalizeStructBody(StructType structType, AstNode callSite)
     {
-
         List<LLVMTypeRef> elementTypes = [];
 
         foreach (var field in structType.Fields.Values.OrderBy(f => f.Index))
@@ -208,6 +215,7 @@ public class StructLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
         {
             Error("Structs must have at least one field.", DiagnosticKind.SYNTAX, callSite);
         }
+
         structType.LlvmStructType.StructSetBody(elementTypes.ToArray(), false);
     }
 }
