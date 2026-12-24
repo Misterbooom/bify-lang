@@ -17,7 +17,7 @@ namespace BifyLang.Ast.Validators
                 builder.Fail("destructor cannot take parameters", DiagnosticKind.SYNTAX, nameToken);
             }
 
-            if (typeNode == null || (typeNode is not AstIdentifier && typeNode.Token.Type != TokenType.POINTER && typeNode is not AstIndexOperator && typeNode is not AstMemberAccess))
+            if (typeNode == null || (typeNode is not AstIdentifier && typeNode.Token.Type != TokenType.POINTER && typeNode is not AstIndexOperator && typeNode is not AstMemberAccess && typeNode is not AstUnionType))
             {
                 builder.Fail(ErrorMessage.InvalidFunctionType(), DiagnosticKind.TYPE, typeNode?.Token ?? nameToken);
             }

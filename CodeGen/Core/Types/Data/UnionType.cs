@@ -83,6 +83,29 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
         ctx.Builder.PositionAtEnd(mergeBlock);
     }
+    public void Retain(CodeGenContext ctx, LLVMValueRef ptr)
+    {
+        if (!HasArc)
+            return;
+
+        var tagSlot = ctx.Builder.BuildStructGEP2(Type, ptr, 0, "tagSlot");
+        var tag = ctx.Builder.BuildLoad2(ctx.Context.Int32Type, tagSlot, "tagLoaded");
+        var arcCountVal = LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)ArcCount, false);
+        var isArc = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, tag, arcCountVal, "isArc");
+
+        var releaseBlock = ctx.FunctionEntry.Parent.AppendBasicBlock("union_retain");
+        var mergeBlock = ctx.FunctionEntry.Parent.AppendBasicBlock("union_retain_merge");
+
+        ctx.Builder.BuildCondBr(isArc, releaseBlock, mergeBlock);
+
+        ctx.Builder.PositionAtEnd(releaseBlock);
+        var payloadSlot = ctx.Builder.BuildStructGEP2(Type, ptr, 1, "payloadSlot");
+        var oldVal = ctx.Builder.BuildLoad2(LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0), payloadSlot, "old_val");
+        ctx.HeapControl.BuildRetainStrong(oldVal);
+        ctx.Builder.BuildBr(mergeBlock);
+
+        ctx.Builder.PositionAtEnd(mergeBlock);
+    }
 
     private int ResolveTag(CodeGenContext ctx, TypedValue val, AstNode fallbackNode)
     {

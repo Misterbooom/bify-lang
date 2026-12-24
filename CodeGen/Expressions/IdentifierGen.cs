@@ -38,6 +38,9 @@ public static class IdentifierGen
 
         if (MemberResolver.TryResolveThisField(ctx, name, out var fieldPtr, out var field))
         {
+            if (field.Type is UnionType)
+                return new TypedValue(fieldPtr, field.Type, field.IsWeak);
+
             var loaded = ctx.Builder.BuildLoad2(field.Type.Type, fieldPtr, field.Name);
             return new TypedValue(loaded, field.Type, field.IsWeak);
         }
@@ -57,11 +60,10 @@ public static class IdentifierGen
 
     private static TypedValue LoadSymbol(CodeGenContext ctx, Symbol symbol)
     {
-        if (symbol.Type.Type.Kind == LLVMTypeKind.LLVMFunctionTypeKind)
+        if (symbol.Type.Type.Kind == LLVMTypeKind.LLVMFunctionTypeKind || symbol.Type is UnionType unionType)
         {
             return new TypedValue(symbol.Pointer, symbol.Type);
         }
-
         BifyType? innerType = null;
         var loadRef = symbol.Pointer;
         if (symbol.Type is RefType refType)
