@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
@@ -21,6 +23,13 @@ public enum CompilerFlags
     EMIT_TOKENS_JSON = 1 << 4
 }
 
+public sealed record ClangOptions(
+    string OptLevel = "2",
+    bool DebugSymbols = false,
+    IReadOnlyList<string>? LibraryDirs = null,
+    IReadOnlyList<string>? Sanitizers = null,
+    IReadOnlyList<string>? ExtraArgs = null);
+
 public class BifyCompiler
 {
     static BifyCompiler()
@@ -37,33 +46,31 @@ public class BifyCompiler
         error = null;
         sbyte* message = null;
 
-        if (LLVM.VerifyModule(module, LLVMVerifierFailureAction.LLVMReturnStatusAction, &message) != 0)
+        if (LLVM.VerifyModule(module, LLVMVerifierFailureAction.LLVMReturnStatusAction, &message) == 0)
+            return true;
+
+        if (message != null)
         {
-            if (message != null)
-            {
-                error = new string(message);
-                LLVM.DisposeMessage(message);
-            }
-            return false;
+            error = new string(message);
+            LLVM.DisposeMessage(message);
         }
 
-        return true;
+        return false;
     }
 
     public void Compile(
         AstModule moduleNode,
-        string filePath,
         string outputFilePath,
         CompilerFlags flags,
         DiagnosticBag? initialDiagnostics = null,
-        IReadOnlyList<string>? extraObjectFiles = null)
+        IReadOnlyList<string>? extraObjectFiles = null,
+        ClangOptions? clangOptions = null)
     {
-        var ctx = new CodeGenContext(initialDiagnostics);
+        using var ctx = new CodeGenContext(initialDiagnostics);
         string? shimSourcePath = null;
         string? shimObjectPath = null;
         try
         {
-
             var module = ctx.GenerateModule(moduleNode);
             if (ctx.Diagnostics.HasErrors)
             {
@@ -80,17 +87,17 @@ public class BifyCompiler
                 throw new InvalidOperationException("Module verification failed.");
             }
 
+            OptimizeModule(module, clangOptions?.OptLevel ?? "2");
+
             shimSourcePath = ctx.ShimGenerator.Generate();
             if (shimSourcePath != null)
-            {
-                shimObjectPath = CompileShimToObject(shimSourcePath);
-            }
+                shimObjectPath = CompileShimToObject(shimSourcePath, clangOptions);
 
             IReadOnlyList<string?>? allExtraObjectFiles = shimObjectPath != null
-                ? (extraObjectFiles != null ? [.. extraObjectFiles, shimObjectPath] : [shimObjectPath])
+                ? [.. extraObjectFiles ?? [], shimObjectPath]
                 : extraObjectFiles;
 
-            EmitOutput(outputFilePath, flags, module, allExtraObjectFiles);
+            EmitOutput(outputFilePath, flags, module, allExtraObjectFiles, clangOptions);
         }
         catch (BifyCompilationException)
         {
@@ -99,17 +106,13 @@ public class BifyCompiler
         catch (Exception)
         {
             if (ctx.Diagnostics.HasErrors)
-            {
                 ErrorFormatter.PrintDiagnostics(ctx.Diagnostics);
-            }
             throw;
         }
         finally
         {
-            if (shimSourcePath != null && File.Exists(shimSourcePath))
-                File.Delete(shimSourcePath);
-            if (shimObjectPath != null && File.Exists(shimObjectPath))
-                File.Delete(shimObjectPath);
+            if (shimSourcePath != null) File.Delete(shimSourcePath);
+            if (shimObjectPath != null) File.Delete(shimObjectPath);
         }
     }
 
@@ -118,26 +121,8 @@ public class BifyCompiler
         LLVMValueRef userMain = FindUserMain(ctx, module);
         if (userMain.Name == "main")
             userMain.Name = "__bify_user_main";
-        EmitEntryPointWrapper(ctx, module, userMain);
-    }
 
-    private void EmitOutput(string outputFilePath, CompilerFlags flags, LLVMModuleRef module, IReadOnlyList<string?>? extraObjectFiles = null)
-    {
-        string fileExtension = Path.GetExtension(outputFilePath);
-        switch (fileExtension)
-        {
-            case ".o":
-                GenerateObjectFile(outputFilePath, module);
-                break;
-            case ".out" or "":
-                GenerateExecutable(outputFilePath, flags, module, extraObjectFiles);
-                break;
-            case ".ir":
-                File.WriteAllText(outputFilePath, module.ToString());
-                break;
-            default:
-                throw new ArgumentException($"Invalid output file extension: '{fileExtension}'");
-        }
+        EmitEntryPointWrapper(ctx, module, userMain);
     }
 
     private static LLVMValueRef FindUserMain(CodeGenContext ctx, LLVMModuleRef module)
@@ -147,14 +132,13 @@ public class BifyCompiler
         for (var fn = module.FirstFunction; fn.Handle != IntPtr.Zero; fn = fn.NextFunction)
         {
             var parts = fn.Name.Split('.');
+            if (fn.Name != "main" && (parts.Length != 2 || parts[1] != "main"))
+                continue;
 
-            if (fn.Name == "main" || (parts.Length == 2 && parts[1] == "main"))
-            {
-                if (userMain.Handle != IntPtr.Zero)
-                    ctx.Fail($"duplicate 'main' function '{fn.Name}'", DiagnosticKind.NAME);
+            if (userMain.Handle != IntPtr.Zero)
+                ctx.Fail($"duplicate 'main' function '{fn.Name}'", DiagnosticKind.NAME);
 
-                userMain = fn;
-            }
+            userMain = fn;
         }
 
         if (userMain.Handle == IntPtr.Zero)
@@ -163,39 +147,73 @@ public class BifyCompiler
         return userMain;
     }
 
-    private static unsafe void EmitEntryPointWrapper(
-        CodeGenContext ctx,
-        LLVMModuleRef module,
-        LLVMValueRef userMain)
+    private static unsafe void EmitEntryPointWrapper(CodeGenContext ctx, LLVMModuleRef module, LLVMValueRef userMain)
     {
         LLVMTypeRef intType = BifyType.CreateI32(ctx).Type;
         LLVMTypeRef userFnType = LLVM.GlobalGetValueType(userMain);
+        LLVMValueRef mainWrapper = module.AddFunction("main", LLVMTypeRef.CreateFunction(intType, [], IsVarArg: false));
 
-        LLVMTypeRef mainWrapperType = LLVMTypeRef.CreateFunction(intType, [], IsVarArg: false);
-        LLVMValueRef mainWrapper = module.AddFunction("main", mainWrapperType);
-
-        LLVMBasicBlockRef entry = mainWrapper.AppendBasicBlock("entry");
-        ctx.Builder.PositionAtEnd(entry);
+        ctx.Builder.PositionAtEnd(mainWrapper.AppendBasicBlock("entry"));
         ctx.StaticLifeCycle.EmitCallInitStatics();
-        if (userFnType.ReturnType == intType)
-        {
-            LLVMValueRef[] refs = [];
-            LLVMValueRef exitCode = ctx.Builder.BuildCall2(userFnType, userMain, refs, "exit_code");
-            ctx.StaticLifeCycle.EmitCallCleanUpStatics();
-            ctx.Builder.BuildRet(exitCode);
-        }
-        else
-        {
-            ctx.Builder.BuildCall2(userFnType, userMain, []);
-            ctx.StaticLifeCycle.EmitCallCleanUpStatics();
-            ctx.Builder.BuildRet(LLVMValueRef.CreateConstInt(intType, 0, SignExtend: false));
-        }
 
+        bool returnsInt = userFnType.ReturnType == intType;
+        LLVMValueRef exitCode = ctx.Builder.BuildCall2(userFnType, userMain, Array.Empty<LLVMValueRef>(), returnsInt ? "exit_code" : "");
+        ctx.StaticLifeCycle.EmitCallCleanUpStatics();
+        ctx.Builder.BuildRet(returnsInt ? exitCode : LLVMValueRef.CreateConstInt(intType, 0, SignExtend: false));
     }
 
-    public unsafe void GenerateObjectFile(string outputFilePath, LLVMModuleRef module)
+    private void EmitOutput(string outputFilePath, CompilerFlags flags, LLVMModuleRef module, IReadOnlyList<string?>? extraObjectFiles = null, ClangOptions? clangOptions = null)
     {
-        LLVMTargetMachineRef targetMachine = CreateTargetMachine();
+        string fileExtension = Path.GetExtension(outputFilePath);
+        switch (fileExtension)
+        {
+            case ".o":
+                GenerateObjectFile(outputFilePath, module, clangOptions);
+                break;
+            case ".out" or "":
+                GenerateExecutable(outputFilePath, flags, module, extraObjectFiles, clangOptions);
+                break;
+            case ".ir":
+                File.WriteAllText(outputFilePath, module.ToString());
+                break;
+            default:
+                throw new ArgumentException($"Invalid output file extension: '{fileExtension}'");
+        }
+    }
+
+    public static unsafe void OptimizeModule(LLVMModuleRef module, string optLevel)
+    {
+        string normalized = NormalizeOptLevel(optLevel);
+        if (normalized == "0")
+            return;
+
+        string pipeline = $"default<O{normalized}>";
+        LLVMTargetMachineRef targetMachine = CreateTargetMachine(normalized);
+        var passOptions = LLVM.CreatePassBuilderOptions();
+        try
+        {
+            fixed (byte* pipelinePtr = Encoding.UTF8.GetBytes(pipeline + "\0"))
+            {
+                var err = LLVM.RunPasses(module, (sbyte*)pipelinePtr, targetMachine, passOptions);
+                if (err != null)
+                {
+                    sbyte* errMsg = LLVM.GetErrorMessage(err);
+                    string message = errMsg != null ? new string(errMsg) : "unknown pass error";
+                    if (errMsg != null) LLVM.DisposeErrorMessage(errMsg);
+                    throw new InvalidOperationException($"LLVM optimization pipeline '{pipeline}' failed: {message}");
+                }
+            }
+        }
+        finally
+        {
+            LLVM.DisposePassBuilderOptions(passOptions);
+            LLVM.DisposeTargetMachine(targetMachine);
+        }
+    }
+
+    public unsafe void GenerateObjectFile(string outputFilePath, LLVMModuleRef module, ClangOptions? clangOptions = null)
+    {
+        LLVMTargetMachineRef targetMachine = CreateTargetMachine(clangOptions?.OptLevel ?? "2");
         try
         {
             targetMachine.EmitToFile(module, outputFilePath, LLVMCodeGenFileType.LLVMObjectFile);
@@ -206,165 +224,163 @@ public class BifyCompiler
         }
     }
 
-    public void GenerateExecutable(string outputFilePath, CompilerFlags flags, LLVMModuleRef module, IReadOnlyList<string?>? extraObjectFiles = null)
+    public void GenerateExecutable(string outputFilePath, CompilerFlags flags, LLVMModuleRef module, IReadOnlyList<string?>? extraObjectFiles = null, ClangOptions? clangOptions = null)
     {
         string tempObjFile = Path.Combine(Path.GetTempPath(), $"bify_{Guid.NewGuid():N}.o");
-
         try
         {
-            GenerateObjectFile(tempObjFile, module);
-
-            LinkLibraries(tempObjFile, outputFilePath, extraObjectFiles);
+            GenerateObjectFile(tempObjFile, module, clangOptions);
+            LinkLibraries(tempObjFile, outputFilePath, extraObjectFiles, clangOptions);
         }
         finally
         {
-            if (File.Exists(tempObjFile))
-            {
-                File.Delete(tempObjFile);
-            }
+            File.Delete(tempObjFile);
         }
 
         if (flags.HasFlag(CompilerFlags.EXECUTE))
-        {
-            RunExecutable(outputFilePath);
-        }
+            RunProcess(Path.GetFullPath(outputFilePath), []);
     }
 
-    private static string CompileShimToObject(string shimSourcePath)
+    private static string CompileShimToObject(string shimSourcePath, ClangOptions? clangOptions = null)
     {
         string shimObjPath = Path.Combine(Path.GetTempPath(), $"bify_shim_{Guid.NewGuid():N}.o");
+        List<string> args = ["-x", "c", "-c", .. CreateCommonClangArgs(clangOptions), shimSourcePath, "-o", shimObjPath];
 
-        var processInfo = new ProcessStartInfo
+        try
         {
-            FileName = "clang",
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        processInfo.ArgumentList.Add("-x");
-        processInfo.ArgumentList.Add("c");
-        processInfo.ArgumentList.Add("-c");
-        processInfo.ArgumentList.Add(shimSourcePath);
-        processInfo.ArgumentList.Add("-o");
-        processInfo.ArgumentList.Add(shimObjPath);
-
-        using var process = Process.Start(processInfo)
-            ?? throw new InvalidOperationException("Failed to start clang process for shim compilation.");
-
-        string error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-
-        if (process.ExitCode != 0)
-        {
-            if (File.Exists(shimObjPath))
-                File.Delete(shimObjPath);
-            throw new InvalidOperationException($"Clang shim compilation failed:\n{error}");
+            RunProcess("clang", args, "Clang shim compilation failed");
+            return shimObjPath;
         }
-
-        return shimObjPath;
+        catch
+        {
+            File.Delete(shimObjPath);
+            throw;
+        }
     }
 
-    public void LinkLibraries(string objectFilePath, string outputFilePath, IReadOnlyList<string?>? extraObjectFiles = null)
+    public void LinkLibraries(string objectFilePath, string outputFilePath, IReadOnlyList<string?>? extraObjectFiles = null, ClangOptions? clangOptions = null)
     {
-        string runtimeObjPath = ResolveRuntimePath();
+        List<string> args = CreateCommonClangArgs(clangOptions);
 
-        var processInfo = new ProcessStartInfo
+        if (clangOptions?.LibraryDirs != null)
         {
-            FileName = "clang",
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        processInfo.ArgumentList.Add(objectFilePath);
-        processInfo.ArgumentList.Add(runtimeObjPath);
+            foreach (string dir in clangOptions.LibraryDirs.Where(d => !string.IsNullOrWhiteSpace(d)))
+                args.Add(dir.StartsWith("-L") ? dir : $"-L{dir}");
+        }
+
+        args.Add(objectFilePath);
+        args.Add(ResolveRuntimePath());
+
         if (extraObjectFiles != null)
         {
             foreach (string? extraObj in extraObjectFiles)
             {
-                if (string.IsNullOrEmpty(extraObj))
-                    continue;
+                if (string.IsNullOrEmpty(extraObj)) continue;
 
-                if (File.Exists(extraObj))
-                {
-                    processInfo.ArgumentList.Add(extraObj);
-                }
-                else if (extraObj.StartsWith("-l"))
-                {
-                    processInfo.ArgumentList.Add(extraObj);
-                }
+                if (File.Exists(extraObj) || extraObj.StartsWith("-l"))
+                    args.Add(extraObj);
                 else if (!extraObj.Contains('/') && !extraObj.Contains('\\') &&
                          !extraObj.EndsWith(".o") && !extraObj.EndsWith(".a") && !extraObj.EndsWith(".so"))
-                {
-                    processInfo.ArgumentList.Add($"-l{extraObj}");
-                }
+                    args.Add($"-l{extraObj}");
                 else
-                {
                     throw new FileNotFoundException($"Could not find object file to link at '{extraObj}'.", extraObj);
-                }
             }
         }
-        processInfo.ArgumentList.Add("-lm");
-        processInfo.ArgumentList.Add("-o");
-        processInfo.ArgumentList.Add(outputFilePath);
 
-        using var process = Process.Start(processInfo)
-            ?? throw new InvalidOperationException("Failed to start clang process.");
+        args.Add("-lm");
+        if (clangOptions?.ExtraArgs != null)
+            args.AddRange(clangOptions.ExtraArgs.Where(a => !string.IsNullOrWhiteSpace(a)));
 
-        string error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
+        args.Add("-o");
+        args.Add(outputFilePath);
 
-        if (process.ExitCode != 0)
-        {
-            throw new InvalidOperationException($"Clang linking failed:\n{error}");
-        }
-
+        RunProcess("clang", args, "Clang linking failed");
         Console.WriteLine("Successfully compiled.");
     }
 
-    private static void RunExecutable(string executablePath)
+    private static List<string> CreateCommonClangArgs(ClangOptions? clangOptions)
+    {
+        List<string> args = [$"-O{NormalizeOptLevel(clangOptions?.OptLevel)}"];
+        if (clangOptions?.DebugSymbols == true)
+            args.Add("-g");
+
+        if (clangOptions?.Sanitizers is { Count: > 0 })
+        {
+            var normalized = clangOptions.Sanitizers
+                .SelectMany(raw => raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Select(part => part.ToLowerInvariant() switch
+                {
+                    "asan" => "address",
+                    "ubsan" => "undefined",
+                    "lsan" => "leak",
+                    "tsan" => "thread",
+                    _ => part
+                })
+                .ToList();
+
+            if (normalized.Count > 0)
+                args.Add($"-fsanitize={string.Join(",", normalized)}");
+        }
+
+        return args;
+    }
+
+    private static void RunProcess(string fileName, IEnumerable<string> args, string? errorContext = null)
     {
         var processInfo = new ProcessStartInfo
         {
-            FileName = Path.GetFullPath(executablePath),
+            FileName = fileName,
+            RedirectStandardError = errorContext != null,
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        foreach (string arg in args)
+            processInfo.ArgumentList.Add(arg);
 
         using var process = Process.Start(processInfo)
-            ?? throw new InvalidOperationException($"Failed to start executable: {executablePath}");
+            ?? throw new InvalidOperationException($"Failed to start process '{fileName}'.");
 
+        string error = errorContext != null ? process.StandardError.ReadToEnd() : "";
         process.WaitForExit();
+
+        if (errorContext != null && process.ExitCode != 0)
+            throw new InvalidOperationException($"{errorContext}:\n{error}");
     }
 
     private static string ResolveRuntimePath()
     {
         string? envPath = Environment.GetEnvironmentVariable("BIFY_RUNTIME_PATH");
         if (!string.IsNullOrWhiteSpace(envPath) && File.Exists(envPath))
-        {
             return envPath;
-        }
 
-        string defaultPath = Path.Combine(AppContext.BaseDirectory, "runtime.o");
-        if (File.Exists(defaultPath))
-        {
-            return defaultPath;
-        }
-
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null)
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
         {
             string candidate = Path.Combine(dir.FullName, "runtime.o");
             if (File.Exists(candidate))
-            {
                 return candidate;
-            }
-            dir = dir.Parent;
         }
 
-        throw new FileNotFoundException($"Could not find compiled runtime at '{defaultPath}'.");
+        throw new FileNotFoundException($"Could not find compiled runtime at '{Path.Combine(AppContext.BaseDirectory, "runtime.o")}'.");
     }
 
-    internal static unsafe LLVMTargetMachineRef CreateTargetMachine()
+    internal static string NormalizeOptLevel(string? optLevel)
+    {
+        if (string.IsNullOrWhiteSpace(optLevel))
+            return "2";
+
+        string trimmed = optLevel.Trim();
+        if (trimmed.StartsWith("-O", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[2..];
+        else if (trimmed.StartsWith("O", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed[1..];
+
+        trimmed = trimmed.ToLowerInvariant();
+        return trimmed is "0" or "1" or "2" or "3" or "s" or "z"
+            ? trimmed
+            : throw new ArgumentException($"Unsupported optimization level '{optLevel}'. Expected 0, 1, 2, 3, s, or z.");
+    }
+
+    internal static unsafe LLVMTargetMachineRef CreateTargetMachine(string optLevel = "2")
     {
         sbyte* targetTriple = LLVM.GetDefaultTargetTriple();
         try
@@ -379,6 +395,14 @@ public class BifyCompiler
                 throw new InvalidOperationException($"Error selecting target: {message}");
             }
 
+            LLVMCodeGenOptLevel llvmOptLevel = NormalizeOptLevel(optLevel) switch
+            {
+                "0" => LLVMCodeGenOptLevel.LLVMCodeGenLevelNone,
+                "1" => LLVMCodeGenOptLevel.LLVMCodeGenLevelLess,
+                "3" => LLVMCodeGenOptLevel.LLVMCodeGenLevelAggressive,
+                _ => LLVMCodeGenOptLevel.LLVMCodeGenLevelDefault
+            };
+
             fixed (byte* cpuPtr = "generic\0"u8)
             fixed (byte* featuresPtr = "\0"u8)
             {
@@ -387,7 +411,7 @@ public class BifyCompiler
                     targetTriple,
                     (sbyte*)cpuPtr,
                     (sbyte*)featuresPtr,
-                    LLVMCodeGenOptLevel.LLVMCodeGenLevelDefault,
+                    llvmOptLevel,
                     LLVMRelocMode.LLVMRelocPIC,
                     LLVMCodeModel.LLVMCodeModelDefault);
             }

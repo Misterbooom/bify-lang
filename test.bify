@@ -9,12 +9,7 @@ class FuckingClass{
    } 
 }
 func main() -> i32{
-    val penis = new FuckingClass(a:12); 
-    switch(penis.a){
-        case i32 as int{
-            println("oh watafuck maybe its integero ohoho");
-        }
-    }
+    val a:(i32|i8*)[] = [1,2,"Hi Penis!"];
     return 0;
     
 }

@@ -12,17 +12,17 @@ using LLVMSharp.Interop;
 
 namespace BifyLang.CodeGen.Expressions;
 
-public class  ArrayGen(CodeGenContext ctx):CodeGenBase(ctx)
+public class ArrayGen(CodeGenContext ctx) : CodeGenBase(ctx)
 {
     public TypedValue EmitArray(AstArray arrayNode, BifyType? expectedType = null)
     {
-        if (expectedType != null && expectedType is not ArrayType )
+        if (expectedType != null && expectedType is not ArrayType)
 
         {
             return _ctx.Fail<TypedValue>("expected array type", DiagnosticKind.TYPE, arrayNode);
         }
 
-        var elements = ResolveElements(arrayNode.Arguments,  (ArrayType)expectedType);
+        var elements = ResolveElements(arrayNode.Arguments, (ArrayType)expectedType);
         ValidateArray(elements, arrayNode, expectedType);
         var itemType = ((ArrayType)expectedType)?.ItemType ?? (elements.Length > 0 ? elements[0].Type : null);
         var arrayType = ArrayHelper.GetOrCreateArrayType(_ctx, itemType!);
@@ -42,13 +42,15 @@ public class  ArrayGen(CodeGenContext ctx):CodeGenBase(ctx)
         {
             return;
         }
+
         var targetType = arr[0].Type;
         if (arr.Any(i => i.Type.Name != targetType.Name))
         {
             Fail("array elements must have the same type", DiagnosticKind.TYPE, fallbackNode);
         }
     }
-    private TypedValue[] ResolveElements(AstNode[] arguments,  ArrayType? expectedType = null)
+
+    private TypedValue[] ResolveElements(AstNode[] arguments, ArrayType? expectedType = null)
     {
         TypedValue[] elements = new TypedValue[arguments.Length];
         var dispatcher = new ExpressionDispatcher(ctx);
@@ -58,13 +60,19 @@ public class  ArrayGen(CodeGenContext ctx):CodeGenBase(ctx)
             TypedValue value;
             if (expectedType != null)
             {
-                value = TypeCaster.ImplicitCast( _ctx, dispatcher.EmitExpression(astNode),expectedType.ItemType );
-
+                value = TypeCaster.ImplicitCast(_ctx, dispatcher.EmitExpression(astNode), expectedType.ItemType);
+                if (expectedType.ItemType is UnionType unionType)
+                {
+                    var alloc = _ctx.BuildEntryAlloca(expectedType.ItemType.Type, "arrUnAl");
+                    unionType.Init(_ctx, alloc, value, astNode);
+                    value = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloc, "lodUn"), expectedType.ItemType);
+                }
             }
             else
             {
                 value = dispatcher.EmitExpression(astNode);
             }
+
             elements[i] = value;
             i++;
         }
