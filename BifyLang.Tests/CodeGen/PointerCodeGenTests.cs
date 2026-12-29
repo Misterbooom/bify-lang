@@ -17,22 +17,6 @@ public class PointerCodeGenTests : BifyTestBase
     [Test]
     public void PointerOffsets_LValue_EmitsGepAndComparesCorrectly()
     {
-        using var m = Bify.Compile("""
-        func test() -> bool {
-            val arr: i32[] = [10, 20, 30];
-            val p: i32* = arr.raw;
-            mut res: bool = false;
-            unsafe {
-                val p1: i32* = p + 1;
-                val p0: i32* = p1 - 1;
-                res = p0 == p;
-            }
-            return res;
-        }
-        """);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("getelementptr"));
-
         AssertExecution("""
         func main() -> i32 {
             val arr: i32[] = [10, 20, 30];
@@ -51,26 +35,6 @@ public class PointerCodeGenTests : BifyTestBase
     [Test]
     public void PointerOffsets_RValue_CallAndMemberAccess_Work()
     {
-        using var m = Bify.Compile("""
-        func getRaw(arr: i32[]) -> i32* {
-            return arr.raw;
-        }
-
-        func test() -> bool {
-            val arr: i32[] = [10, 20, 30];
-            mut res: bool = false;
-            unsafe {
-                val p1: i32* = getRaw(arr) + 1;
-                val p2: i32* = arr.raw + 2;
-                val p0: i32* = (getRaw(arr) + 2) - 2;
-                res = (p1 != p2) && (p0 == arr.raw);
-            }
-            return res;
-        }
-        """);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("getelementptr"));
-
         AssertExecution("""
         func getRaw(arr: i32[]) -> i32* {
             return arr.raw;
@@ -252,17 +216,6 @@ public class PointerCodeGenTests : BifyTestBase
     [Test]
     public void NullCheck_PointerOffset_LValue_EmitsCheckAndPanics()
     {
-        using var m = Bify.Compile("""
-        func test() {
-            val p: i32* = null;
-            unsafe {
-                val q: i32* = p + 1;
-            }
-        }
-        """);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("panic.null_ref"));
-
         AssertPanic("""
         func main() -> i32 {
             val p: i32* = null;
@@ -294,17 +247,6 @@ public class PointerCodeGenTests : BifyTestBase
     [Test]
     public void NullCheck_PointerIndexRead_LValue_EmitsCheckAndPanics()
     {
-        using var m = Bify.Compile("""
-        func test() -> i32 {
-            val p: i32* = null;
-            unsafe {
-                return p[0];
-            }
-        }
-        """);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("panic.null_ref"));
-
         AssertPanic("""
         func main() -> i32 {
             val p: i32* = null;

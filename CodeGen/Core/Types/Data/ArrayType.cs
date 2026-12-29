@@ -7,10 +7,12 @@ using BifyLang.CodeGen.Core.Context;
 using LLVMSharp.Interop;
 
 namespace BifyLang.CodeGen.Core.Types.Data;
-public class ArrayType(string name, LLVMTypeRef pointerType, LLVMTypeRef structType,  BifyType itemType) : ReferenceType(name, pointerType), ICompositeType
+
+public class ArrayType(string name, LLVMTypeRef pointerType, LLVMTypeRef structType, BifyType itemType)
+    : ReferenceType(name, pointerType), ICompositeType
 {
     public LLVMTypeRef StructType { get; set; } = structType;
-    public BifyType ItemType { get; }= itemType;
+    public BifyType ItemType { get; } = itemType;
     public LLVMTypeRef LlvmStructType => StructType;
     public Dictionary<string, ClassField> Fields { get; } = new();
     public Dictionary<string, ClassMethod> Methods { get; } = new();
@@ -38,7 +40,8 @@ public class ArrayType(string name, LLVMTypeRef pointerType, LLVMTypeRef structT
         ctx.Builder.BuildStructGEP2(LlvmStructType, arrayPtr, ElementSizeIndex, "element_size_slot");
 
     public LLVMValueRef LoadData(CodeGenContext ctx, LLVMValueRef arrayPtr) =>
-        ctx.Builder.BuildLoad2(LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0), GetDataSlot(ctx, arrayPtr), "loaded_data");
+        ctx.Builder.BuildLoad2(LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0), GetDataSlot(ctx, arrayPtr),
+            "loaded_data");
 
     public LLVMValueRef LoadLen(CodeGenContext ctx, LLVMValueRef arrayPtr) =>
         ctx.Builder.BuildLoad2(ctx.Context.Int64Type, GetLenSlot(ctx, arrayPtr), "loaded_len");
@@ -87,14 +90,24 @@ public static class ArrayHelper
         if (ctx.TypeRegistry.TryGetType(arrayName, out var existing) && existing is ArrayType existingArr)
             return existingArr;
 
-        var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);  var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
+        var structType = ArrayType.GenerateArrayStruct(ctx, arrayName);
+        var pointerType = LLVMTypeRef.CreatePointer(ctx.Context.Int64Type, 0);
         var arrayType = new ArrayType(arrayName, pointerType, structType, itemType);
         ctx.TypeRegistry.Register(arrayName, arrayType);
 
         VTable vTable = new VTable();
         VTableBuilder.ApplyDestructor(vTable, DestructorSynthesizer.CreateArrayDestructor(ctx, arrayType));
         var ptrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
-        VTableBuilder.Build(vTable, ctx, arrayType.Name, LLVMValueRef.CreateConstPointerNull(ptrType));
+        var nullPtr = LLVMValueRef.CreateConstPointerNull(ptrType);
+        LLVMValueRef[] additionalMethods = itemType switch
+        {
+            UnionType { HasArc: true } unionType => [unionType.GetHelperFunction(ctx, true).val, unionType.GetHelperFunction(ctx, false).val],
+            _ when itemType.IsReference => [ctx.HeapControl.GcRetainStrong, ctx.HeapControl.GcReleaseStrong],
+            _ => [nullPtr, nullPtr]
+        };
+
+        VTableBuilder.Build(vTable, ctx, arrayType.Name, nullPtr,
+            additionalMethods);
         arrayType.VTable = vTable;
 
         RegisterFields(ctx, arrayType);
@@ -104,7 +117,8 @@ public static class ArrayHelper
 
     public static void RegisterFields(CodeGenContext ctx, ArrayType arrayType)
     {
-        var lenCapType = BifyType.CreateI64(ctx);        var rawType = BifyType.CreatePointer(arrayType.ItemType, ctx);
+        var lenCapType = BifyType.CreateI64(ctx);
+        var rawType = BifyType.CreatePointer(arrayType.ItemType, ctx);
         arrayType.Fields["len"] = new ClassField(
             name: "len",
             type: lenCapType,
@@ -123,14 +137,14 @@ public static class ArrayHelper
             flags: FieldFlags.CONST,
             declaringType: arrayType);
         arrayType.Fields["raw"] = new ClassField(
-            name:"raw",
+            name: "raw",
             type: rawType,
             value: null,
             accessLevel: AccessLevel.PUBLIC,
-            index:(int)ArrayType.DataIndex,
+            index: (int)ArrayType.DataIndex,
             flags: FieldFlags.CONST,
             declaringType: arrayType
-            );
+        );
     }
 
     public static void RegisterMethods(CodeGenContext ctx, ArrayType arrayType)
@@ -195,9 +209,15 @@ public static class ArrayHelper
         ArgumentInfo[] args,
         AstNode callSite)
     {
-        var isArc = LLVMValueRef.CreateConstInt(
+        ulong elemKindVal = arrayType.ItemType switch
+        {
+            _ when arrayType.ItemType.IsReference => 1ul,
+            UnionType { HasArc: true } => 2ul,
+            _ => 0ul
+        };
+        var elemKind = LLVMValueRef.CreateConstInt(
             ctx.Context.Int32Type,
-            arrayType.ItemType.IsReference ? 1ul : 0ul,
+            elemKindVal,
             false);
         int lineNumber = callSite.LineNumber > 0 ? callSite.LineNumber : ctx.CurrentLine;
         var line = LLVMValueRef.CreateConstInt(
@@ -207,10 +227,17 @@ public static class ArrayHelper
 
         return methodName switch
         {
-            "add" => [arrayPtr, SpillItem(ctx, arrayType.ItemType, args[0].Value.Value), isArc, line],
-            "insert" => [arrayPtr, SpillItem(ctx, arrayType.ItemType, args[1].Value.Value), ExtendIndex(ctx, args[0].Value.Value), isArc, line],
-            "remove" => [arrayPtr, ExtendIndex(ctx, args[0].Value.Value), isArc, line],
-            "slice" => [arrayPtr, ExtendIndex(ctx, args[0].Value.Value), ExtendIndex(ctx, args[1].Value.Value), isArc, line],
+            "add" => [arrayPtr, SpillItem(ctx, arrayType.ItemType, args[0].Value.Value), elemKind, line],
+            "insert" =>
+            [
+                arrayPtr, SpillItem(ctx, arrayType.ItemType, args[1].Value.Value),
+                ExtendIndex(ctx, args[0].Value.Value), elemKind, line
+            ],
+            "remove" => [arrayPtr, ExtendIndex(ctx, args[0].Value.Value), elemKind, line],
+            "slice" =>
+            [
+                arrayPtr, ExtendIndex(ctx, args[0].Value.Value), ExtendIndex(ctx, args[1].Value.Value), elemKind, line
+            ],
             _ => throw new InvalidOperationException($"Unknown array runtime method '{methodName}'")
         };
     }

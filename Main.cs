@@ -30,7 +30,6 @@ internal class Program
         var linkOption = new Option<string[]>("--link", "-l") { AllowMultipleArgumentsPerToken = true };
         var libDirOption = new Option<string[]>("--lib-dir", "-L") { AllowMultipleArgumentsPerToken = true };
         var optOption = new Option<string>("--opt", "-O") { DefaultValueFactory = _ => "2" };
-        var debugOption = new Option<bool>("--debug", "-g");
         var sanitizeOption = new Option<string[]>("--sanitize") { AllowMultipleArgumentsPerToken = true };
         var clangArgOption = new Option<string[]>("--clang-arg", "-C") { AllowMultipleArgumentsPerToken = true };
 
@@ -46,7 +45,6 @@ internal class Program
             linkOption,
             libDirOption,
             optOption,
-            debugOption,
             sanitizeOption,
             clangArgOption
         };
@@ -71,7 +69,6 @@ internal class Program
 
         var clangOptions = new ClangOptions(
             OptLevel: parseResult.GetValue(optOption) ?? "2",
-            DebugSymbols: parseResult.GetValue(debugOption),
             LibraryDirs: parseResult.GetValue(libDirOption),
             Sanitizers: parseResult.GetValue(sanitizeOption),
             ExtraArgs: parseResult.GetValue(clangArgOption));

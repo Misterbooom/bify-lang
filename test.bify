@@ -1,38 +1,23 @@
- class Box {
-                public mut v: i32;
-                public constructor(v: i32) { this.v = v; }
-            }
-            class Foo {
-                public mut v: i32;
-                public constructor(v: i32) { this.v = v; }
-            }
-            func makeBox(v: i32) -> Box | i32 {
-                mut local: Box | i32 = new Box(v);
-                return local;
-            }
-            func main() -> i32 {
-                mut a: Box | i32 = makeBox(10);
-                mut b: Box | i32 = a;
-                b = b;
-                b = new Box(25);
-                a = b;
 
-                mut c: Foo | i32 = new Foo(7);
-                mut d: Foo | i32 = c;
-                d = 3;
 
-                mut sum: i32 = 0;
-                switch (a) {
-                    case Box as bx { sum += bx.v; }
-                    case i32 as n { sum += n; }
-                }
-                switch (c) {
-                    case Foo as fx { sum += fx.v; }
-                    case i32 as n { sum += n; }
-                }
-                switch (d) {
-                    case Foo as fx { sum += fx.v; }
-                    case i32 as n { sum += n; }
-                }
-                return 0;
-            }
+class FuckingClass{
+    public val a:i32;
+    constructor(a:i32){
+        this.a = a;
+   } 
+}
+func getLeak() -> (i32 | FuckingClass){
+    return new FuckingClass(12);
+    
+}
+func main() -> i32{
+//    val a:(FuckingClass|i32)[] = [new FuckingClass(12)];
+    switch(getLeak()){
+        case FuckingClass as cla:
+            println("Fucking cloasss slslslslslslslsls", cla.a);
+            
+            break;
+    }
+    return 0;
+    
+}

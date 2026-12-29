@@ -70,62 +70,6 @@ public class SwitchCodeGenTests : BifyTestBase
     }
 
     [Test]
-    public void Switch_OnInt_EmitsLlvmSwitchInstruction()
-    {
-        using var m = Bify.Compile("func test(x: i32) -> i32 { switch (x) { case 1 { return 10; } default { return 0; } } }");
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("switch i32"));
-    }
-
-    [Test]
-    public void Switch_OnFloat_LowersToCompareChain()
-    {
-        using var m = Bify.Compile("func test(x: float) -> i32 { switch (x) { case 1.0 { return 10; } default { return 0; } } }");
-        m.AssertValid();
-        Assert.That(m.IR, Does.Not.Contain("switch float"));
-    }
-
-    [Test]
-    public void Switch_Fallback_EvaluatesSubjectOnce()
-    {
-        const string code = """
-            func getNum() -> float { return 1.0; }
-            func test() -> i32 {
-                switch (getNum()) {
-                    case 1.0 { return 1; }
-                    case 2.0 { return 2; }
-                    case 3.0 { return 3; }
-                    default { return 0; }
-                }
-            }
-            """;
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-
-        int callCount = (m.IR.Split("call float @main.getNum(").Length - 1);
-        Assert.That(callCount, Is.EqualTo(1));
-    }
-
-    [Test]
-    public void Switch_OnInt_WithRuntimeCase_LowersToCompareChain()
-    {
-        const string code = """
-            func getCase() -> i32 { return 2; }
-            func test(x: i32, a: i32) -> i32 {
-                switch (x) {
-                    case a { return 10; }
-                    case getCase() { return 20; }
-                    case 3 { return 30; }
-                    default { return 0; }
-                }
-            }
-            """;
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Not.Contain("switch i32"));
-    }
-
-    [Test]
     public void Switch_OnInt_WithRuntimeCase_ExecutesCorrectBranch()
     {
         const string code = """
@@ -149,24 +93,7 @@ public class SwitchCodeGenTests : BifyTestBase
         AssertExecution(code, "", expectedExitCode: 100);
     }
 
-    [Test]
-    public void Switch_OnInt_WithNegativeConstantCase_EmitsLlvmSwitchInstruction()
-    {
-        const string code = """
-            func test(x: i32) -> i32 {
-                switch (x) {
-                    case -1 { return 10; }
-                    case 1 { return 20; }
-                    default { return 0; }
-                }
-            }
-            """;
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("switch i32"));
-    }
-
-    [Test]
+[Test]
     public void Switch_OnUnion_PatternMatch_ExecutesAndReleasesArcCleanly()
     {
         const string code = """

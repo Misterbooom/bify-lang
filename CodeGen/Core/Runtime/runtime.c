@@ -28,6 +28,13 @@ typedef struct {
 #define STACK_SIZE 256
 
 typedef void (*DestructorFunc)(void *);
+typedef void (*ArrayElemArcFunc)(void *, int);
+
+typedef enum {
+    ARRAY_ELEM_NONE = 0,
+    ARRAY_ELEM_ARC = 1,
+    ARRAY_ELEM_UNION = 2,
+} ArrayElemKind;
 
 typedef struct {
     int line;
@@ -254,22 +261,52 @@ void __bify_array_grow(ArrayReference *array, int line) {
     array->cap = newCap;
 }
 
-void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line) {
+void __bify_array_elem_retain(ArrayReference *array, void *slotPtr, int elemKind, int line) {
+    if (elemKind == ARRAY_ELEM_NONE || array->base.vtable == NULL || array->base.vtable[2] == NULL) {
+        return;
+    }
+
+    ArrayElemArcFunc retain = (ArrayElemArcFunc)array->base.vtable[2];
+    if (elemKind == ARRAY_ELEM_ARC) {
+        void *obj = *(void **)slotPtr;
+        if (obj != NULL) {
+            retain(obj, line);
+        }
+    } else if (elemKind == ARRAY_ELEM_UNION) {
+        retain(slotPtr, line);
+    }
+}
+
+void __bify_array_elem_release(ArrayReference *array, void *slotPtr, int elemKind, int line) {
+    if (elemKind == ARRAY_ELEM_NONE || array->base.vtable == NULL || array->base.vtable[3] == NULL) {
+        return;
+    }
+
+    ArrayElemArcFunc release = (ArrayElemArcFunc)array->base.vtable[3];
+    if (elemKind == ARRAY_ELEM_ARC) {
+        void *obj = *(void **)slotPtr;
+        if (obj != NULL) {
+            release(obj, line);
+        }
+    } else if (elemKind == ARRAY_ELEM_UNION) {
+        release(slotPtr, line);
+    }
+}
+
+void __bify_array_add(ArrayReference *array, void *itemPtr, int elemKind, int line) {
     if (array == NULL) {
         __bify_panic("null pointer array reference", line);
     }
     if (itemPtr == NULL) {
         __bify_panic("null pointer array item", line);
     }
-    if (isArc && *(void **)itemPtr != NULL) {
-        __bify_gc_retainStrong(*(void **)itemPtr, line);
-    }
+    __bify_array_elem_retain(array, itemPtr, elemKind, line);
     __bify_array_grow(array, line);
     memcpy(ARRAY_SLOT_PTR(array, array->len), itemPtr, array->element_size);
     array->len++;
 }
 
-void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int isArc, int line) {
+void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int elemKind, int line) {
     if (array == NULL) {
         __bify_panic("null pointer array reference", line);
     }
@@ -279,9 +316,7 @@ void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int
     if (index > array->len) {
         __bify_panic("array index out of bounds", line);
     }
-    if (isArc && *(void **)itemPtr != NULL) {
-        __bify_gc_retainStrong(*(void **)itemPtr, line);
-    }
+    __bify_array_elem_retain(array, itemPtr, elemKind, line);
     __bify_array_grow(array, line);
     if (index < array->len) {
         memmove(ARRAY_SLOT_PTR(array, index + 1), ARRAY_SLOT_PTR(array, index),
@@ -291,16 +326,14 @@ void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int
     array->len++;
 }
 
-void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int line) {
+void __bify_array_remove(ArrayReference *array, size_t index, int elemKind, int line) {
     if (array == NULL) {
         __bify_panic("null pointer array reference", line);
     }
     if (index >= array->len) {
         __bify_panic("array index out of bounds", line);
     }
-    if (isArc) {
-        __bify_gc_releaseStrong(ARRAY_GET_PTR(array, index), line);
-    }
+    __bify_array_elem_release(array, ARRAY_SLOT_PTR(array, index), elemKind, line);
     if (index + 1 < array->len) {
         memmove(ARRAY_SLOT_PTR(array, index), ARRAY_SLOT_PTR(array, index + 1),
                 (array->len - index - 1) * array->element_size);
@@ -308,7 +341,7 @@ void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int lin
     array->len--;
 }
 
-ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int isArc, int line) {
+ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int elemKind, int line) {
     if (array == NULL) {
         __bify_panic("null pointer array reference", line);
     }
@@ -328,9 +361,9 @@ ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t e
 
     if (newLen > 0) {
         memcpy(slice->data, ARRAY_SLOT_PTR(array, start), newLen * array->element_size);
-        if (isArc) {
+        if (elemKind != ARRAY_ELEM_NONE) {
             for (size_t i = 0; i < newLen; i++) {
-                __bify_gc_retainStrong(ARRAY_GET_PTR(slice, i), line);
+                __bify_array_elem_retain(slice, ARRAY_SLOT_PTR(slice, i), elemKind, line);
             }
         }
     }

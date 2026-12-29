@@ -49,7 +49,7 @@ public static class DestructorSynthesizer
         var arrayPtr = function.FirstParam;
         var dataPtr = arrayType.LoadData(ctx, arrayPtr);
 
-        if (arrayType.ItemType.IsReference)
+        if (arrayType.ItemType.IsReference || arrayType.ItemType is UnionType { HasArc: true })
         {
             var lenVal = arrayType.LoadLen(ctx, arrayPtr);
             var indexPtr = ctx.Builder.BuildAlloca(ctx.Context.Int64Type, "idx");
@@ -68,8 +68,15 @@ public static class DestructorSynthesizer
 
             ctx.Builder.PositionAtEnd(loopBody);
             var elemSlot = ctx.Builder.BuildInBoundsGEP2(arrayType.ItemType.Type, dataPtr, new[] { currentIdx }, "elem_slot");
-            var elemPtr = ctx.Builder.BuildLoad2(arrayType.ItemType.Type, elemSlot, "elem_ptr");
-            ctx.HeapControl.BuildReleaseStrong(elemPtr);
+            if (arrayType.ItemType is UnionType unionType)
+            {
+                unionType.Release(ctx, elemSlot);
+            }
+            else
+            {
+                var elemPtr = ctx.Builder.BuildLoad2(arrayType.ItemType.Type, elemSlot, "elem_ptr");
+                ctx.HeapControl.BuildReleaseStrong(elemPtr);
+            }
             var nextIdx = ctx.Builder.BuildAdd(currentIdx, LLVMValueRef.CreateConstInt(ctx.Context.Int64Type, 1), "next_i");
             ctx.Builder.BuildStore(nextIdx, indexPtr);
             ctx.Builder.BuildBr(loopCond);

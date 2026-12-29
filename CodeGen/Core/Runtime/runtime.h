@@ -38,9 +38,17 @@ int64_t gc_getLiveBlocks(void);
 void __bify_printStackTrace();
 void* __bify_raw_alloc(size_t size);
 void __bify_raw_free(void* ptr);
+typedef enum {
+    ARRAY_ELEM_NONE = 0,
+    ARRAY_ELEM_ARC = 1,
+    ARRAY_ELEM_UNION = 2,
+} ArrayElemKind;
+
+void __bify_array_elem_retain(ArrayReference *array, void *slotPtr, int elemKind, int line);
+void __bify_array_elem_release(ArrayReference *array, void *slotPtr, int elemKind, int line);
 void __bify_array_grow(ArrayReference *array, int line);
-void __bify_array_add(ArrayReference *array, void *itemPtr, int isArc, int line);
-void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int isArc, int line);
-void __bify_array_remove(ArrayReference *array, size_t index, int isArc, int line);
-ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int isArc, int line);
+void __bify_array_add(ArrayReference *array, void *itemPtr, int elemKind, int line);
+void __bify_array_insert(ArrayReference *array, void *itemPtr, size_t index, int elemKind, int line);
+void __bify_array_remove(ArrayReference *array, size_t index, int elemKind, int line);
+ArrayReference *__bify_array_slice(ArrayReference *array, size_t start, size_t end, int elemKind, int line);
 #endif // STDC_H

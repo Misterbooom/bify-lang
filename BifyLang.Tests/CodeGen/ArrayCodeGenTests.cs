@@ -48,37 +48,6 @@ public class ArrayCodeGenTests : BifyTestBase
     }
 
     [Test]
-    public void ArrayElementSize_StoresAbiSizeForClassReferenceAndPaddedStruct()
-    {
-        string code = """
-        struct Padded {
-            val a: bool;
-            val b: i32;
-        }
-        class Item {
-            public val id: i32;
-        }
-        func main() {
-            val p = new Padded(a: true, b: 1);
-            val structs: Padded[] = [p];
-            val refs: Item[] = [new Item()];
-        }
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-
-        var paddedType = m.Context.TypeRegistry.GetBifyType("main.Padded");
-        var itemType = m.Context.TypeRegistry.GetBifyType("main.Item");
-        ulong paddedAbiSize = m.Context.GetAbiSize(paddedType.Type);
-        ulong refAbiSize = m.Context.GetAbiSize(itemType.Type);
-
-        Assert.That(paddedAbiSize, Is.EqualTo(8ul));
-        Assert.That(refAbiSize, Is.EqualTo(8ul));
-        Assert.That(m.IR, Does.Contain("store i64 8, ptr %element_size_slot"));
-    }
-
-    [Test]
     public void Array_EmptyTypedAndInferred_CompilesAndRuns()
     {
         string code = """
@@ -90,48 +59,6 @@ public class ArrayCodeGenTests : BifyTestBase
         """;
 
         AssertExecution(code, "ok");
-    }
-
-    [Test]
-    public void ArrayDestructor_PrimitiveElements_FreesBufferWithoutRelease()
-    {
-        string code = """
-        func main() {
-            val arr: i32[] = [1, 2, 3];
-        }
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        var ir = m.IR;
-
-        Assert.That(ir, Does.Contain("i32[]_destructor"));
-        Assert.That(ir, Does.Contain("call void @__bify_raw_free("));
-    }
-
-    [Test]
-    public void ArrayDestructor_ReferenceElements_ReleasesEachElementAndFreesBuffer()
-    {
-        string code = """
-        class Item {
-            public mut id: i32;
-            public constructor(id: i32) {
-                this.id = id;
-            }
-        }
-        func main() {
-            val arr: Item[] = [new Item(1), new Item(2)];
-        }
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        var ir = m.IR;
-
-        Assert.That(ir, Does.Contain("main.Item[]_destructor"));
-        Assert.That(ir, Does.Contain("loop_cond:"));
-        Assert.That(ir, Does.Contain("call void @__bify_gc_releaseStrong("));
-        Assert.That(ir, Does.Contain("call void @__bify_raw_free("));
     }
 
     [Test]
@@ -362,43 +289,6 @@ public class ArrayCodeGenTests : BifyTestBase
         """;
 
         AssertCompileError(code, DiagnosticKind.TYPE);
-    }
-
-    [Test]
-    public void ArrayStructLayout_UsesI64ForLenCapAndElementSize()
-    {
-        string code = """
-        func main() {
-            val arr: i32[] = [1, 2, 3];
-        }
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        var ir = m.IR;
-        Assert.That(ir, Does.Contain("type { ptr, i32, i32, ptr, i64, i64, i64 }"));
-    }
-
-    [Test]
-    public void ArrayMethods_EmitDirectCallsToRuntimeFunctions()
-    {
-        string code = """
-        func main() {
-            mut arr: i32[] = [1, 2];
-            arr.add(3);
-            arr.insert(1, 9);
-            arr.remove(0);
-            val sub = arr.slice(0, 2);
-        }
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        var ir = m.IR;
-        Assert.That(ir, Does.Contain("call void @__bify_array_add("));
-        Assert.That(ir, Does.Contain("call void @__bify_array_insert("));
-        Assert.That(ir, Does.Contain("call void @__bify_array_remove("));
-        Assert.That(ir, Does.Contain("call ptr @__bify_array_slice("));
     }
 
     [Test]

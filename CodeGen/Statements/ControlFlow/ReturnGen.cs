@@ -23,23 +23,6 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 returnValue = TypeCaster.ImplicitCast(_ctx,
                     expr.EmitExpression(astReturn.ArgumentsNode, ctx.FunctionReturnType),
                     _ctx.FunctionReturnType);
-                if (returnValue.Value.IsReference)
-                {
-                    bool wasTemp = _ctx.HeapControl.ConsumeTemp(returnValue.Value.Value);
-                    if (returnValue.Value.IsWeak)
-                    {
-                        returnValue = new TypedValue(_ctx.HeapControl.BuildUpgradeWeak(returnValue.Value.Value),
-                            returnValue.Value.Type);
-                    }
-                    else
-                    {
-                        if (!wasTemp)
-                        {
-                            _ctx.HeapControl.BuildRetainStrong(returnValue.Value.Value);
-                        }
-                    }
-                }
-
                 if (_ctx.FunctionReturnType is UnionType unionType)
                 {
                     if (returnValue.Value.Type is UnionType retType && retType.Name == unionType.Name)
@@ -59,6 +42,24 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
                         returnValue = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloc, "loadUnion"), unionType);
                     }
                 }
+                else if (returnValue.Value.IsReference)
+                {
+                    bool wasTemp = _ctx.HeapControl.ConsumeTemp(returnValue.Value.Value);
+                    if (returnValue.Value.IsWeak)
+                    {
+                        returnValue = new TypedValue(_ctx.HeapControl.BuildUpgradeWeak(returnValue.Value.Value),
+                            returnValue.Value.Type);
+                    }
+                    else
+                    {
+                        if (!wasTemp)
+                        {
+                            _ctx.HeapControl.BuildRetainStrong(returnValue.Value.Value);
+                        }
+                    }
+                }
+
+
             }
         }
 

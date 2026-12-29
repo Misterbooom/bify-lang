@@ -1,57 +1,61 @@
 # BifyLang
 
-A statically typed language that compiles to native Linux x64 binaries using LLVM 23, with reference counting (ARC) instead of a garbage collector.
+[![CI](https://github.com/Misterbooom/BoomifyCS/actions/workflows/ci.yml/badge.svg)](https://github.com/Misterbooom/BoomifyCS/actions/workflows/ci.yml)
+![LLVM 23.1](https://img.shields.io/badge/llvm-23.1-blue.svg)
+![.NET 8.0](https://img.shields.io/badge/.net-8.0-512bd4.svg)
+![Platform](https://img.shields.io/badge/linux-x86__64-lightgrey.svg)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-```text
-.bify -> Lexer -> AST -> LLVM 23 IR -> clang + runtime.o -> binary
-```
+Statically typed language that compiles to Linux x86_64 binaries with LLVM 23, `clang`, and automatic reference counting (ARC).
 
-## What's in the language
+## Features
 
-- **Primitives & pointers** — `i8`..`i64`, `u8`..`u64`, `float`, `double`, `bool`, `string`, `void`, `null`, `ptr`, typed pointers (`T*`), and `ref` arguments (`ref val` / `ref mut`).
-- **Classes** — single inheritance, `virtual` / `override` methods, `abstract` / `final` / `static` classes, constructors, destructors, `public` / `protected` / `private`, static fields, and `is` / `as` type checks.
-- **Structs** — value types stored on the stack (`new Vec2(x: 3, y: 4)`), with methods and C-compatible memory layout.
-- **Memory & safety** — automatic reference counting with `weak` references to break cycles, runtime panics with line numbers (null access, division by zero, out-of-bounds), and an optional leak check (`BIFY_LEAK_CHECK=1`).
-- **Arrays (`T[]`)** — growable arrays with `.len`, `.cap`, `.raw`, `.add()`, `.insert()`, `.remove()`, and `.slice(start, end)`.
-- **C interop & `unsafe`** — call C functions via `extern func` (including `struct` arguments/returns by value and variadic functions like `printf`), pointer math inside `unsafe { ... }`, and linking `.o` files.
-- **Modules** — `import "./file.bify";`.
+- Primitives (`i8`..`i64`, `u8`..`u64`, `float`, `double`, `bool`, `string`, `void`, `null`), untyped `ptr`, typed `T*`, `ref val` / `ref mut`
+- Classes with single inheritance, `virtual` / `override`, `abstract` / `final` / `static`, ctors/dtors, `public` / `protected` / `private`, static fields, `is` / `as`
+- Stack-allocated `struct` values (`new Vec2(x: 3, y: 4)`) with methods and C-compatible layout
+- Tagged unions (`A | B`) with `switch` pattern matching (`case Box as b`) and ARC on reference variants
+- Growable `T[]` arrays (primitives, structs, classes, unions) with `.len`, `.cap`, `.raw`, `.add()`, `.insert()`, `.remove()`, `.slice(start, end)`
+- Deterministic ARC with `weak` refs, line-numbered panics (null deref, div by zero, out-of-bounds), exit leak check (`BIFY_LEAK_CHECK=1`)
+- C FFI via `extern func` (by-value structs, variadics like `printf`), pointer math in `unsafe { ... }`, `.o` and library linking
+- File and stdlib imports (`import "./file.bify";`, `import "std/io";`)
 
 ## Build & Run
 
-Requires **.NET 8 SDK** and **`clang`** on Linux x64.
+Requires .NET 8 SDK and `clang` on Linux x86_64.
 
 ```bash
 dotnet build
 dotnet run -- Examples/hello.bify --exec
+dotnet test
 ```
 
-### CLI flags
-
-```bash
-dotnet run -- <file.bify> [options]
-```
-
-| Flag | What it does |
-|---|---|
-| `-o`, `--output <path>` | Output file: binary (`.out` or no ext), object (`.o`), or LLVM IR (`.ir`) |
-| `-e`, `--exec` | Run the binary right after compiling |
-| `-l`, `--link <file.o ...>` | Link extra `.o` files |
-| `--emit-tokens`, `--emit-tokens-json` | Print lexer tokens |
-| `--emit-ast`, `--emit-ast-json` | Print parsed AST |
-
-### Leak check
-
-Run any compiled binary with `BIFY_LEAK_CHECK=1` to check at exit that no objects or array buffers were leaked (prints live counts to `stderr` and exits with code `99` on leak):
+Set `BIFY_LEAK_CHECK=1` to check for leaked objects or array buffers on exit (prints live counts to `stderr` and exits with `99` on leak). `dotnet test` enables this automatically.
 
 ```bash
 BIFY_LEAK_CHECK=1 ./Examples/hello.out
 ```
 
-### Syntax highlighting
+## CLI
 
-TextMate bundle for Rider and VS Code: [`tools/syntax/bify.tmbundle`](tools/syntax/README.md).
+```bash
+dotnet run -- <file.bify> [options]
+```
+
+| Flag | Description |
+|---|---|
+| `-o`, `--output <path>` | Output binary (`.out` or no ext), object (`.o`), or LLVM IR (`.ir`) |
+| `-e`, `--exec` | Run binary after compiling |
+| `-l`, `--link <file.o ...>` | Link extra `.o` files or libraries |
+| `-L`, `--lib-dir <dir ...>` | Add library search paths |
+| `-O`, `--opt <level>` | `clang` optimization level (default: `2`) |
+| `--sanitize <name ...>` | Enable `clang` sanitizers (`address`, `undefined`) |
+| `-C`, `--clang-arg <arg ...>` | Pass extra flags to `clang` |
+| `--emit-tokens`, `--emit-tokens-json` | Print lexer tokens |
+| `--emit-ast`, `--emit-ast-json` | Print parsed AST |
 
 ## Examples
+
+More in [`Examples/`](Examples): [`hello.bify`](Examples/hello.bify), [`calc.bify`](Examples/calc.bify), [`flappyBird/`](Examples/flappyBird) (raylib).
 
 ### Structs, classes, arrays, and `is` / `as`
 
@@ -104,7 +108,34 @@ func main() -> i32 {
 }
 ```
 
-### `weak` references and `extern` calls
+### Tagged unions
+
+```rust
+class Box {
+    public mut v: i32;
+    public constructor(v: i32) {
+        this.v = v;
+    }
+}
+
+func main() -> i32 {
+    mut items: (Box | i32)[] = [new Box(10), 5];
+    items.add(new Box(20));
+
+    mut sum: i32 = 0;
+    for (mut i: i32 = 0; i < items.len; i++) {
+        switch (items[i]) {
+            case Box as b { sum += b.v; }
+            case i32 as n { sum += n; }
+        }
+    }
+
+    printf("sum=%d\n", sum);
+    return 0;
+}
+```
+
+### `weak` references and `extern`
 
 ```rust
 extern func gc_getLiveObjects() -> i64;
@@ -234,13 +265,9 @@ entry:
 
 </details>
 
-## Tests
+## Syntax Highlighting
 
-```bash
-dotnet test
-```
-
-E2E tests compile and run binaries with `BIFY_LEAK_CHECK=1` turned on.
+TextMate bundle for Rider and VS Code: [`tools/syntax/bify.tmbundle`](tools/syntax/README.md) (plus `BifyDark.icls` for Rider).
 
 ## License
 

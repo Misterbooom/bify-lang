@@ -25,7 +25,6 @@ public enum CompilerFlags
 
 public sealed record ClangOptions(
     string OptLevel = "2",
-    bool DebugSymbols = false,
     IReadOnlyList<string>? LibraryDirs = null,
     IReadOnlyList<string>? Sanitizers = null,
     IReadOnlyList<string>? ExtraArgs = null);
@@ -83,7 +82,10 @@ public class BifyCompiler
             if (!VerifyModule(module, out var error))
             {
                 Console.Error.WriteLine($"LLVM module verification failed:\n{error}");
-                Console.Error.WriteLine(module.ToString());
+                if (Path.GetExtension(outputFilePath) == ".ir")
+                {
+                    File.WriteAllText(outputFilePath, module.ToString());
+                }
                 throw new InvalidOperationException("Module verification failed.");
             }
 
@@ -301,8 +303,6 @@ public class BifyCompiler
     private static List<string> CreateCommonClangArgs(ClangOptions? clangOptions)
     {
         List<string> args = [$"-O{NormalizeOptLevel(clangOptions?.OptLevel)}"];
-        if (clangOptions?.DebugSymbols == true)
-            args.Add("-g");
 
         if (clangOptions?.Sanitizers is { Count: > 0 })
         {

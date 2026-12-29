@@ -66,6 +66,8 @@ public class ArrayGen(CodeGenContext ctx) : CodeGenBase(ctx)
                     var alloc = _ctx.BuildEntryAlloca(expectedType.ItemType.Type, "arrUnAl");
                     unionType.Init(_ctx, alloc, value, astNode);
                     value = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloc, "lodUn"), expectedType.ItemType);
+                    if (unionType.HasArc)
+                        _ctx.HeapControl.TrackTemp(value);
                 }
             }
             else

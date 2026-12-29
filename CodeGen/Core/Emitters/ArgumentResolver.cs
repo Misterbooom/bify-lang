@@ -215,6 +215,8 @@ public static class ArgumentResolver
             var alloc = ctx.BuildEntryAlloca(unionType.Type, "tempUnion");
             unionType.Init(ctx, alloc, castVal, node);
             castVal = new TypedValue(ctx.Builder.BuildLoad2(unionType.Type, alloc, "loadUn" ), unionType);
+            if (unionType.HasArc)
+                ctx.HeapControl.TrackTemp(castVal);
         }
         return arg with { Value = castVal };
     }

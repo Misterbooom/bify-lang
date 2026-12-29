@@ -8,7 +8,8 @@ using BifyLang.Exceptions;
 
 namespace BifyLang.CodeGen.Core.Types.Data;
 
-public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulong maxSize, ulong maxAlign):BifyType(name, type)
+public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulong maxSize, ulong maxAlign)
+    : BifyType(name, type)
 {
     public readonly ulong MaxSize = maxSize;
     public readonly ulong MaxAlign = maxAlign;
@@ -16,6 +17,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
     public readonly int ArcCount = innerTypes.Count(i => i.IsReference);
     public bool HasArc => ArcCount > 0;
     public string ArcSignatureKey { get; } = BuildArcSignatureKey(innerTypes);
+
     private readonly Dictionary<string, int> _typeToTag = innerTypes
         .Select((t, index) => (t.Name, index))
         .ToDictionary(x => x.Name, x => x.index);
@@ -24,7 +26,6 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
         string.Join("_", types.Select(t => t switch
         {
             _ when t.IsReference => "arc",
-            UnionType nested => $"union_{nested.ArcSignatureKey}",
             _ => t.Name
         }));
 
@@ -48,6 +49,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
                 unionType.Retain(ctx, alloca);
             return;
         }
+
         var tag = ResolveTag(ctx, val, fallbackNode);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
         var payloadSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 1, "payloadSlot");
@@ -57,6 +59,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
             ctx.HeapControl.BuildArcStoreInit(payloadSlot, val, false);
             return;
         }
+
         ctx.Builder.BuildStore(val.Value, payloadSlot);
     }
 
@@ -73,11 +76,14 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
                     ctx.Builder.BuildStore(val.Value, tmp);
                     unionType.Retain(ctx, tmp);
                 }
+
                 Release(ctx, alloca);
             }
+
             ctx.Builder.BuildStore(val.Value, alloca);
             return;
         }
+
         var tag = ResolveTag(ctx, val, fallbackNode);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
         if (val.Type.IsReference)
@@ -111,6 +117,12 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
     private void EmitArcHelperCall(CodeGenContext ctx, LLVMValueRef ptr, bool isRetain)
     {
+        var (funcType, func) = GetHelperFunction(ctx, isRetain);
+        ctx.Builder.BuildCall2(funcType, func, [ptr, ctx.HeapControl.CurrentLineVal]);
+    }
+
+    public (LLVMTypeRef type, LLVMValueRef val) GetHelperFunction(CodeGenContext ctx, bool isRetain)
+    {
         var voidPtrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
         var funcType = LLVMTypeRef.CreateFunction(ctx.Context.VoidType, [voidPtrType, ctx.Context.Int32Type]);
         string funcName = isRetain
@@ -123,7 +135,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
             func = DefineArcHelperFunction(ctx, funcName, funcType, isRetain);
         }
 
-        ctx.Builder.BuildCall2(funcType, func, [ptr, ctx.HeapControl.CurrentLineVal]);
+        return (funcType, func);
     }
 
     private LLVMValueRef DefineArcHelperFunction(
@@ -189,5 +201,4 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
         return tag;
     }
-
 }

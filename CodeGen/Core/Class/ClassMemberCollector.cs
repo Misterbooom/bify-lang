@@ -32,7 +32,7 @@ public static class ClassMemberCollector
 
 
         var type = TypeResolver.Resolve(varDecl.Type, ctx);
-        if (type is UnionType unionType && !fieldFlags.HasFlag(FieldFlags.CONST))
+        if (type is UnionType unionType && !fieldFlags.HasFlag(FieldFlags.CONST) && varDecl.AssignmentNode.Right == null)
         {
             ctx.Fail("union types field must be initialized", DiagnosticKind.TYPE, varDecl);
         }

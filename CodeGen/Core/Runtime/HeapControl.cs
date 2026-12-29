@@ -38,7 +38,8 @@ public class HeapControl(CodeGenContext ctx)
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _gcUpgradeWeak;
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _rawAlloc;
     private (LLVMTypeRef funcType, LLVMValueRef funcValue) _rawFree;
-
+    public LLVMValueRef GcReleaseStrong => _gcReleaseStrong.funcValue;
+    public LLVMValueRef GcRetainStrong => _gcRetainStrong.funcValue;
     private LLVMTypeRef VoidPtrType => LLVMTypeRef.CreatePointer(_ctx.Context.Int8Type, 0);
 
     public TempScope BeginTempScope()

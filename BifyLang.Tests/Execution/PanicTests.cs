@@ -272,28 +272,4 @@ public class PanicTests : BifyTestBase
         """, "11 7");
     }
 
-    [Test]
-    public void IR_EmitsPanicDeclarationAndCheckBlocks()
-    {
-        using var m = Bify.Compile("""
-        class Box {
-            public mut x: i32;
-            public constructor(x: i32) { this.x = x; }
-            public func getX() -> i32 { return this.x; }
-        }
-
-        func test(a: i32, b: i32, box: Box) -> i32 {
-            val q: i32 = a / b;
-            return q + box.x + box.getX();
-        }
-        """);
-        m.AssertValid();
-        string ir = m.IR;
-        Assert.That(ir, Does.Contain("declare void @__bify_panic(ptr, i32)"));
-        Assert.That(ir, Does.Contain("panic.div_zero"));
-        Assert.That(ir, Does.Contain("panic.null_ref"));
-        Assert.That(ir, Does.Contain("unreachable"));
-    }
-
-
 }

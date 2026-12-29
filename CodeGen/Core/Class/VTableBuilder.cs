@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Linq;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
@@ -43,6 +44,7 @@ public static class VTableBuilder
             {
                 ctx.Fail($"cannot override final method '{method.Name}'", DiagnosticKind.TYPE, node);
             }
+
             VerifyOverrideSignature(ctx, slot.Method, method, node);
             vtable.Replace(slot.Index, method);
             return slot.Index;
@@ -62,7 +64,8 @@ public static class VTableBuilder
         return -1;
     }
 
-    private static void VerifyOverrideSignature(CodeGenContext ctx, ClassMethod parentMethod, ClassMethod overrideMethod, AstNode? node)
+    private static void VerifyOverrideSignature(CodeGenContext ctx, ClassMethod parentMethod,
+        ClassMethod overrideMethod, AstNode? node)
     {
         if (parentMethod.Signature.Type != overrideMethod.Signature.Type)
         {
@@ -72,41 +75,29 @@ public static class VTableBuilder
                 node);
         }
     }
-    public static void Build(VTable vTable,CodeGenContext ctx, string className, LLVMValueRef typePtr)
+
+    public static void Build(VTable vTable, CodeGenContext ctx, string className, LLVMValueRef typePtr,
+        LLVMValueRef[]? additionalMethods = null)
     {
         var ptrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
-        int count = vTable.Slots.Count;
+        int count = vTable.Slots.Count + (additionalMethods?.Length ?? 0);
         var vtableArrayType = LLVMTypeRef.CreateArray(ptrType, (uint)count);
-        var vtableGlobal = ctx.Module.AddGlobal(vtableArrayType, NameMangler.GenerateVTable(ctx.ModuleContext.Name, className));
+        var vtableGlobal =
+            ctx.Module.AddGlobal(vtableArrayType, NameMangler.GenerateVTable(ctx.ModuleContext.Name, className));
         vtableGlobal.IsGlobalConstant = true;
         vtableGlobal.Linkage = LLVMLinkage.LLVMInternalLinkage;
+        var nullPtr = LLVMValueRef.CreateConstPointerNull(ptrType);
+        LLVMValueRef[] slots = [.. vTable.Slots.Select(i => i == null ? nullPtr : i.Method.FunctionValue), .. additionalMethods ?? []];
         if (count > 0)
         {
-            var fnPtrs = new LLVMValueRef[count];
-            fnPtrs[1] = typePtr;
-            for (int i = 0; i < count; i++)
-            {
-                var slot = vTable.Slots[i];
-                if (slot == null) continue;
-                var fn = slot.Method.FunctionValue;
-                if (fn.Handle == IntPtr.Zero)
-                {
-                    string symbol = NameMangler.GenerateMethodName(ctx.ModuleContext.Name, className, slot.MethodName);
-                    fn = ctx.Module.GetNamedFunction(symbol);
-                    if (fn.Handle == IntPtr.Zero)
-                    {
-                        fn = ctx.Module.AddFunction(symbol, slot.Method.Signature.Type);
-                    }
-                }
-
-                fnPtrs[i] = fn;
-            }
-            vtableGlobal.Initializer = LLVMValueRef.CreateConstArray(ptrType, fnPtrs);
+            slots[1] = typePtr;
+            vtableGlobal.Initializer = LLVMValueRef.CreateConstArray(ptrType, slots);
         }
         else
         {
             vtableGlobal.Initializer = LLVMValueRef.CreateConstNull(vtableArrayType);
         }
+
         vTable.SetGlobal(vtableGlobal, vtableArrayType);
     }
 }

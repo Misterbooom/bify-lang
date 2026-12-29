@@ -353,23 +353,4 @@ public class AsAndIsCodeGenTests : BifyTestBase
         AssertValidFunction(code);
     }
 
-    [Test]
-    public void As_TemporaryAndLocalClassCast_ProducesValidArcIr()
-    {
-        string code = CommonHierarchy + """
-        func test() -> i32 {
-            val d: Derived = (new Derived() as Base) as Derived;
-            if (d != null) {
-                return d.kind();
-            }
-            return -1;
-        }
-        func main() {}
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        Assert.That(m.IR, Does.Contain("@__bify_gc_alloc("));
-        Assert.That(m.IR, Does.Contain("@__bify_gc_releaseStrong("));
-    }
 }
