@@ -15,9 +15,18 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
     public readonly BifyType[] InnerTypes = innerTypes;
     public readonly int ArcCount = innerTypes.Count(i => i.IsReference);
     public bool HasArc => ArcCount > 0;
+    public string ArcSignatureKey { get; } = BuildArcSignatureKey(innerTypes);
     private readonly Dictionary<string, int> _typeToTag = innerTypes
         .Select((t, index) => (t.Name, index))
         .ToDictionary(x => x.Name, x => x.index);
+
+    private static string BuildArcSignatureKey(BifyType[] types) =>
+        string.Join("_", types.Select(t => t switch
+        {
+            _ when t.IsReference => "arc",
+            UnionType nested => $"union_{nested.ArcSignatureKey}",
+            _ => t.Name
+        }));
 
     public int TypeToTag(BifyType type)
     {
@@ -33,8 +42,10 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
     {
         if (val.Type is UnionType unionType && unionType.Name == Name)
         {
-            unionType.Retain(ctx, val.Value);
+            bool isTemp = ctx.HeapControl.ConsumeTemp(val.Value);
             ctx.Builder.BuildStore(val.Value, alloca);
+            if (!isTemp)
+                unionType.Retain(ctx, alloca);
             return;
         }
         var tag = ResolveTag(ctx, val, fallbackNode);
@@ -53,8 +64,17 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
     {
         if (val.Type is UnionType unionType && unionType.Name == Name)
         {
-            Release(ctx, alloca);
-            unionType.Retain(ctx, val.Value);
+            if (HasArc)
+            {
+                bool isTemp = ctx.HeapControl.ConsumeTemp(val.Value);
+                if (!isTemp)
+                {
+                    var tmp = ctx.BuildEntryAlloca(Type, "union_assign_tmp");
+                    ctx.Builder.BuildStore(val.Value, tmp);
+                    unionType.Retain(ctx, tmp);
+                }
+                Release(ctx, alloca);
+            }
             ctx.Builder.BuildStore(val.Value, alloca);
             return;
         }
@@ -78,46 +98,80 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
         if (!HasArc)
             return;
 
-        var tagSlot = ctx.Builder.BuildStructGEP2(Type, ptr, 0, "tagSlot");
-        var tag = ctx.Builder.BuildLoad2(ctx.Context.Int32Type, tagSlot, "tagLoaded");
-        var arcCountVal = LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)ArcCount, false);
-        var isArc = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, tag, arcCountVal, "isArc");
-
-        var releaseBlock = ctx.FunctionEntry.Parent.AppendBasicBlock("union_release");
-        var mergeBlock = ctx.FunctionEntry.Parent.AppendBasicBlock("union_release_merge");
-
-        ctx.Builder.BuildCondBr(isArc, releaseBlock, mergeBlock);
-
-        ctx.Builder.PositionAtEnd(releaseBlock);
-        var payloadSlot = ctx.Builder.BuildStructGEP2(Type, ptr, 1, "payloadSlot");
-        var oldVal = ctx.Builder.BuildLoad2(LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0), payloadSlot, "old_val");
-        ctx.HeapControl.BuildReleaseStrong(oldVal);
-        ctx.Builder.BuildBr(mergeBlock);
-
-        ctx.Builder.PositionAtEnd(mergeBlock);
+        EmitArcHelperCall(ctx, ptr, isRetain: false);
     }
+
     public void Retain(CodeGenContext ctx, LLVMValueRef ptr)
     {
         if (!HasArc)
             return;
 
-        var tagSlot = ctx.Builder.BuildStructGEP2(Type, ptr, 0, "tagSlot");
+        EmitArcHelperCall(ctx, ptr, isRetain: true);
+    }
+
+    private void EmitArcHelperCall(CodeGenContext ctx, LLVMValueRef ptr, bool isRetain)
+    {
+        var voidPtrType = LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0);
+        var funcType = LLVMTypeRef.CreateFunction(ctx.Context.VoidType, [voidPtrType, ctx.Context.Int32Type]);
+        string funcName = isRetain
+            ? NameMangler.GenerateUnionRetainName(ArcSignatureKey)
+            : NameMangler.GenerateUnionReleaseName(ArcSignatureKey);
+
+        var func = ctx.Module.GetNamedFunction(funcName);
+        if (func.Handle == IntPtr.Zero)
+        {
+            func = DefineArcHelperFunction(ctx, funcName, funcType, isRetain);
+        }
+
+        ctx.Builder.BuildCall2(funcType, func, [ptr, ctx.HeapControl.CurrentLineVal]);
+    }
+
+    private LLVMValueRef DefineArcHelperFunction(
+        CodeGenContext ctx,
+        string funcName,
+        LLVMTypeRef funcType,
+        bool isRetain)
+    {
+        var prevBlock = ctx.Builder.InsertBlock;
+        var prevEntry = ctx.FunctionEntry;
+
+        var func = ctx.Module.AddFunction(funcName, funcType);
+        func.Linkage = LLVMLinkage.LLVMInternalLinkage;
+
+        var entryBlock = func.AppendBasicBlock("entry");
+        var opBlock = func.AppendBasicBlock(isRetain ? "union_retain" : "union_release");
+        var mergeBlock = func.AppendBasicBlock(isRetain ? "union_retain_merge" : "union_release_merge");
+
+        ctx.FunctionEntry = entryBlock;
+        ctx.Builder.PositionAtEnd(entryBlock);
+
+        var unionPtr = func.GetParam(0);
+        var lineVal = func.GetParam(1);
+
+        var tagSlot = ctx.Builder.BuildStructGEP2(Type, unionPtr, 0, "tagSlot");
         var tag = ctx.Builder.BuildLoad2(ctx.Context.Int32Type, tagSlot, "tagLoaded");
         var arcCountVal = LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)ArcCount, false);
         var isArc = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, tag, arcCountVal, "isArc");
 
-        var releaseBlock = ctx.FunctionEntry.Parent.AppendBasicBlock("union_retain");
-        var mergeBlock = ctx.FunctionEntry.Parent.AppendBasicBlock("union_retain_merge");
+        ctx.Builder.BuildCondBr(isArc, opBlock, mergeBlock);
 
-        ctx.Builder.BuildCondBr(isArc, releaseBlock, mergeBlock);
-
-        ctx.Builder.PositionAtEnd(releaseBlock);
-        var payloadSlot = ctx.Builder.BuildStructGEP2(Type, ptr, 1, "payloadSlot");
+        ctx.Builder.PositionAtEnd(opBlock);
+        var payloadSlot = ctx.Builder.BuildStructGEP2(Type, unionPtr, 1, "payloadSlot");
         var oldVal = ctx.Builder.BuildLoad2(LLVMTypeRef.CreatePointer(ctx.Context.Int8Type, 0), payloadSlot, "old_val");
-        ctx.HeapControl.BuildRetainStrong(oldVal);
+        if (isRetain)
+            ctx.HeapControl.BuildRetainStrong(oldVal, lineVal);
+        else
+            ctx.HeapControl.BuildReleaseStrong(oldVal, lineVal);
         ctx.Builder.BuildBr(mergeBlock);
 
         ctx.Builder.PositionAtEnd(mergeBlock);
+        ctx.Builder.BuildRetVoid();
+
+        ctx.FunctionEntry = prevEntry;
+        if (prevBlock.Handle != IntPtr.Zero)
+            ctx.Builder.PositionAtEnd(prevBlock);
+
+        return func;
     }
 
     private int ResolveTag(CodeGenContext ctx, TypedValue val, AstNode fallbackNode)

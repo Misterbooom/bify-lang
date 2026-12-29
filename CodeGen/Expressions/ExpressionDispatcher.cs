@@ -37,7 +37,7 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             AstIndexOperator astIndexOperator => new IndexOpGen(_ctx).EmitIndexOp(astIndexOperator),
             _ => Fail<TypedValue>($"'{node.Token.Value}' is not an expression", DiagnosticKind.SYNTAX, node),
         };
-        if (value.IsReference && node is AstCall or AstNew or AstArray)
+        if ((value.IsReference || value.Type is UnionType { HasArc: true }) && node is AstCall or AstNew or AstArray)
         {
             _ctx.HeapControl.TrackTemp(value);
         }

@@ -187,18 +187,15 @@ public static class TypeResolver
     {
         resolvedType = null;
         List<BifyType> types = [];
-        for (var i = 0; i < unionType.Types.Length; i++)
+        var flat = FlatUnion(unionType, ctx);
+        for (int i = 0; i < flat.Count; i++)
         {
-            if (TryResolve(unionType.Types[i], ctx, strict, out var type))
-            {
-                types.Add(type);
-            }
-            else
+            if (!TryResolve(flat[i], ctx, strict, out resolvedType))
             {
                 return false;
             }
+            types.Add(resolvedType);
         }
-
         types.Sort((a, b) =>
         {
             int refCmp = b.IsReference.CompareTo(a.IsReference);
@@ -220,6 +217,7 @@ public static class TypeResolver
         {
             return false;
         }
+
         ulong maxAlign = 0;
         ulong maxSize = 0;
         for (int i = 0; i < types.Count; i++)
@@ -264,6 +262,24 @@ public static class TypeResolver
         resolvedType = new UnionType(name, structType, types.ToArray(), maxSize, maxAlign);
         ctx.TypeRegistry.Register(name, resolvedType);
         return true;
+    }
+
+    private static List<AstNode> FlatUnion(AstUnionType unionType, CodeGenContext ctx)
+    {
+        List<AstNode> res = [];
+        foreach (var typeNode in unionType.Types)
+        {
+            if (typeNode is AstUnionType astUnion)
+            {
+                res.AddRange(FlatUnion(astUnion, ctx));
+            }
+            else
+            {
+               res.Add(typeNode);
+            }
+        }
+
+        return res;
     }
 
     private static bool CheckForInheritanceOverlap(CodeGenContext ctx, BifyType[] types, AstNode fallBackNode,

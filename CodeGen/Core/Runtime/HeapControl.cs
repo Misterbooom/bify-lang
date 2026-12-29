@@ -92,7 +92,16 @@ public class HeapControl(CodeGenContext ctx)
 
         foreach (var item in frame)
         {
-            BuildReleaseStrong(item.Value);
+            if (item.Type is UnionType unionType)
+            {
+                var alloc = _ctx.BuildEntryAlloca(unionType.Type, "tempUnion");
+                _ctx.Builder.BuildStore(item.Value, alloc);
+                unionType.Release(_ctx, alloc);
+            }
+            else
+            {
+                BuildReleaseStrong(item.Value);
+            }
         }
 
         if (hasTerminator)
@@ -178,12 +187,12 @@ public class HeapControl(CodeGenContext ctx)
         _gcUpgradeWeak = (funcType, funcVal);
     }
 
-    private LLVMValueRef CurrentLineVal =>
+    internal LLVMValueRef CurrentLineVal =>
         LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, unchecked((ulong)(uint)_ctx.CurrentLine), true);
 
-    public void BuildRetainStrong(LLVMValueRef objPtr)
+    public void BuildRetainStrong(LLVMValueRef objPtr, LLVMValueRef? lineVal = null)
     {
-        LLVMValueRef[] args = [objPtr, CurrentLineVal];
+        LLVMValueRef[] args = [objPtr, lineVal ?? CurrentLineVal];
         _ctx.Builder.BuildCall2(_gcRetainStrong.funcType, _gcRetainStrong.funcValue, args);
     }
 
@@ -193,9 +202,9 @@ public class HeapControl(CodeGenContext ctx)
         _ctx.Builder.BuildCall2(_gcRetainWeak.funcType, _gcRetainWeak.funcValue, args);
     }
 
-    public void BuildReleaseStrong(LLVMValueRef objPtr)
+    public void BuildReleaseStrong(LLVMValueRef objPtr, LLVMValueRef? lineVal = null)
     {
-        LLVMValueRef[] args = [objPtr, CurrentLineVal];
+        LLVMValueRef[] args = [objPtr, lineVal ?? CurrentLineVal];
         _ctx.Builder.BuildCall2(_gcReleaseStrong.funcType, _gcReleaseStrong.funcValue, args);
     }
 
@@ -259,6 +268,7 @@ public class HeapControl(CodeGenContext ctx)
 
         _ctx.Builder.BuildStore(storeVal, targetPtr);
     }
+
     private (LLVMValueRef StoreValue, bool WasTemp) PrepareArcValue(TypedValue value, bool isTargetWeak)
     {
         if (value.Type.Name == "null")

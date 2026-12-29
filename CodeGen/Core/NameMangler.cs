@@ -45,4 +45,18 @@ public static class NameMangler
 
         return $"{moduleName}.{className}.static.{fieldName}";
     }
+
+    public static string GenerateUnionReleaseName(string canonicalKey)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(canonicalKey);
+
+        return $"__bify_union_release_{canonicalKey}";
+    }
+
+    public static string GenerateUnionRetainName(string canonicalKey)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(canonicalKey);
+
+        return $"__bify_union_retain_{canonicalKey}";
+    }
 }

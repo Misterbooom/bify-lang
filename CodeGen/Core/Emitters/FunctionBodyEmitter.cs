@@ -167,6 +167,10 @@ public class FunctionBodyEmitter(CodeGenContext ctx) : CodeGenBase(ctx)
             {
                 _ctx.HeapControl.BuildRetainStrong(paramVal);
             }
+            else if (param.Type is UnionType unionType)
+            {
+                unionType.Retain(_ctx, alloca);
+            }
 
             _ctx.CurrentScope.Define(param.Name, alloca, param.Type, param.IsConst);
         }

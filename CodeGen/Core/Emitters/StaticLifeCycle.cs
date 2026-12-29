@@ -60,7 +60,7 @@ public class StaticLifeCycle(CodeGenContext ctx)
                         if (field.Type.IsReference)
                             _ctx.HeapControl.BuildArcStoreInit(field.GlobalValue, initVal, field.IsWeak);
                         else if (field.Type is UnionType unionType)
-                            unionType.Init(ctx, field.Value, initVal, field.ValueNode);
+                            unionType.Init(_ctx, field.GlobalValue, initVal, field.ValueNode);
                         else
                             _ctx.Builder.BuildStore(initVal.Value, field.GlobalValue);
                     }

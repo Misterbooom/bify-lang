@@ -44,7 +44,8 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 {
                     if (returnValue.Value.Type is UnionType retType && retType.Name == unionType.Name)
                     {
-                        if (unionType.HasArc && astReturn.ArgumentsNode is not AstCall)
+                        bool wasTemp = _ctx.HeapControl.ConsumeTemp(returnValue.Value.Value);
+                        if (unionType.HasArc && !wasTemp)
                         {
                             var alloc = _ctx.BuildEntryAlloca(unionType.Type, "retUnion");
                             _ctx.Builder.BuildStore(returnValue.Value.Value, alloc);
