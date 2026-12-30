@@ -15,6 +15,7 @@ public class ModuleLayoutBuilder:LayoutBuilder
     {
         _classLayoutBuilder = new ClassLayoutBuilder(_ctx);
         _builders = [
+            new EnumLayoutBuilder(_ctx),
             new StructLayoutBuilder(_ctx),
             _classLayoutBuilder,
             new FunctionLayoutBuilder(_ctx),

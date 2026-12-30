@@ -1,23 +1,30 @@
 
+        enum Basic {
+            one,
+            two,
+            three
+        }
 
-class FuckingClass{
-    public val a:i32;
-    constructor(a:i32){
-        this.a = a;
-   } 
-}
-func getLeak() -> (i32 | FuckingClass){
-    return new FuckingClass(12);
-    
-}
-func main() -> i32{
-//    val a:(FuckingClass|i32)[] = [new FuckingClass(12)];
-    switch(getLeak()){
-        case FuckingClass as cla:
-            println("Fucking cloasss slslslslslslslsls", cla.a);
-            
-            break;
-    }
-    return 0;
-    
-}
+        enum Sparse {
+            None = 0,
+            Neg = -3,
+            NextNeg,
+            High = 25,
+            AfterHigh,
+        }
+        public func leak() -> Sparse{
+            return Sparse.Neg;
+        }
+        func main() -> i32 {
+            println(
+                Basic.one as i32, ",",
+                Basic.two as i32, ",",
+                Basic.three as i32, "|",
+                Sparse.None as i32, ",",
+                Sparse.Neg as i32, ",",
+                Sparse.NextNeg as i32, ",",
+                Sparse.High as i32, ",",
+                Sparse.AfterHigh as i32
+            );
+            return Sparse.AfterHigh as i32;
+        }

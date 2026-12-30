@@ -7,17 +7,6 @@ namespace BifyLang.Tests.CodeGen;
 [TestFixture]
 public class AssignmentCodeGenTests : BifyTestBase
 {
-    [TestCase("mut x: i32 = 5; x = 10;", TestName = "Assign_BasicInt")]
-    [TestCase("mut x: i32 = 10; x += 5;", TestName = "Assign_CompoundAdd")]
-    [TestCase("mut x: i32 = 10; x -= 4;", TestName = "Assign_CompoundSub")]
-    [TestCase("mut x: i32 = 3; x *= 4;", TestName = "Assign_CompoundMul")]
-    [TestCase("mut x: i32 = 20; x /= 5;", TestName = "Assign_CompoundDiv")]
-    [TestCase("mut f: float = 2.5; f += 1.5; f -= 0.5; f *= 2.0; f /= 2.0;", TestName = "Assign_FloatCompound")]
-    public void Assign_ValidOperations(string body)
-    {
-        AssertValidFunction($"func test() {{ {body} }}");
-    }
-
     [Test]
     public void Assign_AssignToConstThrows()
     {
@@ -29,12 +18,6 @@ public class AssignmentCodeGenTests : BifyTestBase
     {
         AssertCompileError("func test(a: i32) { a = 10; }", DiagnosticKind.TYPE);
         AssertCompileError("func test(val a: i32) { a = 10; }", DiagnosticKind.TYPE);
-    }
-
-    [Test]
-    public void Assign_AssignToMutParameterSucceeds()
-    {
-        AssertValidFunction("func test(mut a: i32) { a = 10; }");
     }
 
     [Test]

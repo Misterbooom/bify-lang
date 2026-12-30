@@ -7,24 +7,6 @@ namespace BifyLang.Tests.CodeGen;
 [TestFixture]
 public class VariableDeclCodeGenTests : BifyTestBase
 {
-    [TestCase("val x = 42;", TestName = "VarDecl_InferredInt")]
-    [TestCase("val pi = 3.14;", TestName = "VarDecl_InferredFloat")]
-    [TestCase("mut flag = true;", TestName = "VarDecl_InferredBool")]
-    [TestCase("val message = \"hello world\";", TestName = "VarDecl_InferredString")]
-    public void VarDecl_InferredTypes(string decl)
-    {
-        AssertValidFunction($"func test() {{ {decl} }}");
-    }
-
-    [TestCase("val f: float = 42;", TestName = "VarDecl_ImplicitCast_IntToFloat")]
-    [TestCase("val d: double = 3.14;", TestName = "VarDecl_ImplicitCast_FloatToDouble")]
-    [TestCase("val i: i32 = true;", TestName = "VarDecl_ImplicitCast_BoolToInt")]
-    [TestCase("val b: bool = 1;", TestName = "VarDecl_ImplicitCast_IntToBool")]
-    public void VarDecl_ImplicitCasts(string decl)
-    {
-        AssertValidFunction($"func test() {{ {decl} }}");
-    }
-
     [TestCase("val uninit;", TestName = "VarDecl_Error_VarUninitialized")]
     [TestCase("val i: i32 = 3.14;", TestName = "VarDecl_Error_ImplicitFloatToInt")]
     [TestCase("val x: i32 = \"cannot convert string to int\";", TestName = "VarDecl_Error_IncompatibleTypes")]

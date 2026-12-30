@@ -41,6 +41,10 @@ internal static class TokenHandlerFactory
                     BifyDebug.Log("Handling type.");
                     return new ClassHandler(builder, declarationHeader);
                 }
+                else if (declarationHeader.Kind == DeclarationKind.ENUM)
+                {
+                    return new EnumHandler(builder, declarationHeader);
+                }
                 else
                 {
                     return new FunctionHandler(builder, declarationHeader);

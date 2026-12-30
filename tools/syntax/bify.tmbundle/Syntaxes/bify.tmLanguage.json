@@ -118,6 +118,14 @@
           }
         },
         {
+          "name": "meta.enum.bify",
+          "match": "\\b(enum)\\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+          "captures": {
+            "1": { "name": "keyword.declaration.enum.bify" },
+            "2": { "name": "entity.name.type.enum.bify" }
+          }
+        },
+        {
           "name": "meta.function.bify",
           "match": "\\b(func)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=\\()",
           "captures": {
@@ -142,7 +150,7 @@
         },
         {
           "name": "keyword.declaration.bify",
-          "match": "\\b(func|class|struct|constructor|destructor|val|mut|const)\\b"
+          "match": "\\b(func|class|struct|enum|constructor|destructor|val|mut|const)\\b"
         },
         {
           "name": "keyword.operator.expression.bify",

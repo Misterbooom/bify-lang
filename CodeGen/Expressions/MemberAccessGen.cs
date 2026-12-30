@@ -25,6 +25,8 @@ public class MemberAccessGen(CodeGenContext ctx) : CodeGenBase(ctx)
             var loaded = _ctx.Builder.BuildLoad2(member.Type.Type, member.Pointer);
             return new  TypedValue(loaded, member.Type, member.IsWeak);
         }
+        if (TryEmitEnumMember(memberAccess, out var enumMember))
+            return enumMember;
         var (target, compositeType, memberName) = ResolveTarget(memberAccess);
 
         if (compositeType.Fields.TryGetValue(memberName, out var field))
@@ -42,6 +44,24 @@ public class MemberAccessGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return new TypedValue(loaded, field.Type, field.IsWeak);
         }
         return Fail<TypedValue>($"no member '{memberName}' in '{compositeType.Name}'", DiagnosticKind.ATTRIBUTE, memberAccess);
+    }
+
+    private bool TryEmitEnumMember(AstMemberAccess memberAccess, out TypedValue result)
+    {
+        result = default;
+        if (!LValueResolver.TryResolveEnumType(_ctx, memberAccess.Left, out var enumType))
+            return false;
+
+        string memberName = ExpectMemberName(memberAccess);
+        if (!enumType.Members.TryGetValue(memberName, out var enumMember))
+            return Fail<bool>($"no member '{memberName}' in '{enumType.Name}'", DiagnosticKind.ATTRIBUTE, memberAccess);
+
+        if (enumMember.IsPoison)
+            AbortPoison();
+
+        var constVal = LLVMValueRef.CreateConstInt(enumType.Type, unchecked((ulong)enumMember.Value), true);
+        result = new TypedValue(constVal, enumType);
+        return true;
     }
 
     private bool TryEmitModuleMember(AstMemberAccess memberAccess, out TypedValue result)

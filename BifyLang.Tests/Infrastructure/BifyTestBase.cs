@@ -32,7 +32,4 @@ public abstract class BifyTestBase
         Assert.That(result.ExitCode, Is.EqualTo(expectedExitCode));
         Assert.That(result.Stdout.Trim(), Is.EqualTo(expectedStdout.Trim()));
     }
-
-    protected static ExpressionTestContext CreateExprContext(string funcName = "testExpr")
-        => new(funcName);
 }

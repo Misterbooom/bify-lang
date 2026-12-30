@@ -193,14 +193,6 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
             return false;
         }
 
-        if (memberAccess.Left is AstIdentifier classId && TypeResolver.TryResolve(classId, _ctx, out var type) &&
-            type is not ClassType classType)
-        {
-            if (strict)
-                Fail($"cannot assign to  member '{memberAccess.Right.Token.Value}'", DiagnosticKind.TYPE, memberAccess);
-            return false;
-        }
-
         if (memberAccess.Right is not AstIdentifier memberId)
         {
             if (strict)
@@ -210,9 +202,64 @@ public class LValueResolver(CodeGenContext ctx) : CodeGenBase(ctx)
 
         if (TryResolveLValue(memberAccess.Left, out var leftLValue))
             return TryResolveFieldFromLValue(memberAccess, leftLValue, memberId.Name, strict, out lvalue);
+
+        if (TryResolveEnumType(_ctx, memberAccess.Left, out var enumType))
+        {
+            if (strict)
+            {
+                if (!enumType.Members.ContainsKey(memberId.Name))
+                    Fail($"no member '{memberId.Name}' in '{enumType.Name}'", DiagnosticKind.ATTRIBUTE, memberAccess);
+                Fail($"cannot assign to enum member '{enumType.Name}.{memberId.Name}'", DiagnosticKind.TYPE, memberAccess);
+            }
+            return false;
+        }
+
+        if (memberAccess.Left is AstIdentifier classId && TypeResolver.TryResolve(classId, _ctx, out var type) &&
+            type is not ClassType)
+        {
+            if (strict)
+                Fail($"cannot assign to  member '{memberAccess.Right.Token.Value}'", DiagnosticKind.TYPE, memberAccess);
+            return false;
+        }
+
         if (!strict)
             return false;
         return ResolveFieldFromRValue(memberAccess, memberId.Name, out lvalue);
+    }
+
+    public static bool TryResolveEnumType(CodeGenContext ctx, AstNode targetNode, out EnumType enumType)
+    {
+        enumType = null!;
+
+        if (targetNode is AstIdentifier enumId)
+        {
+            string mangled = NameMangler.GenerateTypeName(ctx.ModuleContext.Name, enumId.Name);
+            if (ctx.TypeRegistry.TryGetType(mangled, out var t) && t is EnumType localEnum)
+            {
+                enumType = localEnum;
+                return true;
+            }
+        }
+        else if (targetNode is AstMemberAccess { Left: AstIdentifier leftModId, Right: AstIdentifier rightEnumId } &&
+                 ctx.ModulesMap.ContainsKey(leftModId.Name))
+        {
+            string mangled = NameMangler.GenerateTypeName(leftModId.Name, rightEnumId.Name);
+            if (ctx.TypeRegistry.TryGetType(mangled, out var t2) && t2 is EnumType importedEnum)
+            {
+                if (!importedEnum.Flags.HasFlag(TypeFlags.PUBLIC) && ctx.ModuleContext.Name != importedEnum.ModuleName)
+                {
+                    return ctx.Fail<bool>(
+                        $"cannot access private type '{importedEnum.Name}' in module '{importedEnum.ModuleName}'",
+                        DiagnosticKind.ATTRIBUTE,
+                        targetNode);
+                }
+
+                enumType = importedEnum;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool TryResolveFieldFromLValue(

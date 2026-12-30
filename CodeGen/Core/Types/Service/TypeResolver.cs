@@ -76,6 +76,13 @@ public static class TypeResolver
         resolvedType = null;
         if (ctx.TypeRegistry.TryGetType(idName, out var type))
         {
+            if (type.IsPoison)
+            {
+                if (strict)
+                    return ctx.AbortPoison<bool>();
+                return false;
+            }
+
             resolvedType = type;
             return true;
         }
@@ -83,11 +90,18 @@ public static class TypeResolver
         string mangled = NameMangler.GenerateTypeName(moduleName, idName);
         if (ctx.TypeRegistry.TryGetType(mangled, out type))
         {
+            if (type.IsPoison)
+            {
+                if (strict)
+                    return ctx.AbortPoison<bool>();
+                return false;
+            }
+
             if (IsPrivateType(type, ctx))
             {
                 if (strict)
                     return ctx.Fail<bool>(
-                        $"cannot access private type '{type.Name}' in module '{((ICompositeType)type).ModuleName}'",
+                        $"cannot access private type '{type.Name}' in module '{GetTypeModuleName(type)}'",
                         DiagnosticKind.ATTRIBUTE,
                         node!);
                 return false;
@@ -115,11 +129,18 @@ public static class TypeResolver
             string mangled = NameMangler.GenerateTypeName(modId.Name, typeId.Name);
             if (ctx.TypeRegistry.TryGetType(mangled, out var type))
             {
+                if (type.IsPoison)
+                {
+                    if (strict)
+                        return ctx.AbortPoison<bool>();
+                    return false;
+                }
+
                 if (IsPrivateType(type, ctx))
                 {
                     if (strict)
                         return ctx.Fail<bool>(
-                            $"cannot access private type '{type.Name}' in module '{((ICompositeType)type).ModuleName}'",
+                            $"cannot access private type '{type.Name}' in module '{GetTypeModuleName(type)}'",
                             DiagnosticKind.ATTRIBUTE,
                             memberAccess);
                     return false;
@@ -342,7 +363,17 @@ public static class TypeResolver
     }
 
     private static bool IsPrivateType(BifyType type, CodeGenContext ctx) =>
-        type is ICompositeType compositeType &&
-        !compositeType.Flags.HasFlag(TypeFlags.PUBLIC) &&
-        ctx.ModuleContext.Name != compositeType.ModuleName;
+        (type is ICompositeType compositeType &&
+         !compositeType.Flags.HasFlag(TypeFlags.PUBLIC) &&
+         ctx.ModuleContext.Name != compositeType.ModuleName) ||
+        (type is EnumType enumType &&
+         !enumType.Flags.HasFlag(TypeFlags.PUBLIC) &&
+         ctx.ModuleContext.Name != enumType.ModuleName);
+
+    private static string GetTypeModuleName(BifyType type) => type switch
+    {
+        ICompositeType compositeType => compositeType.ModuleName,
+        EnumType enumType => enumType.ModuleName,
+        _ => ""
+    };
 }

@@ -70,6 +70,26 @@ public class BinaryOpGen
 
     public static TypedValue EmitBinary(CodeGenContext ctx, TokenType op, TypedValue left, TypedValue right, AstNode? node = null)
     {
+        if (left.Type is EnumType leftEnum && right.Type is EnumType rightEnum)
+        {
+            if (leftEnum.FullName != rightEnum.FullName)
+                return ctx.Fail<TypedValue>(
+                    $"operator '{op}' is not supported between '{leftEnum.Name}' and '{rightEnum.Name}'",
+                    DiagnosticKind.TYPE, node);
+
+            var boolType = BifyType.CreateBool(ctx);
+            return op switch
+            {
+                TokenType.EQ or TokenType.EQEQ => new TypedValue(
+                    ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, left.Value, right.Value, "enumeq"), boolType),
+                TokenType.NEQ => new TypedValue(
+                    ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntNE, left.Value, right.Value, "enumneq"), boolType),
+                _ => ctx.Fail<TypedValue>(
+                    $"operator '{op}' is not supported for '{leftEnum.Name}'",
+                    DiagnosticKind.TYPE, node)
+            };
+        }
+
         if (left.Type.IsInteger && right.Type.IsInteger)
         {
             var commonType = ResolveCommonIntegerType(left.Type, right.Type);

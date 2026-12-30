@@ -26,8 +26,16 @@ public static class TypeCaster
             return fromStruct.FullName == toStruct.FullName;
         }
 
+        if (from is EnumType fromEnum && to is EnumType toEnum)
+            return fromEnum.FullName == toEnum.FullName;
+
+
         if (from is RefType fromRef && to is RefType toRef)
         {
+            if (fromRef.InnerType is EnumType fromRefEnum && toRef.InnerType is EnumType toRefEnum)
+                return fromRefEnum.FullName == toRefEnum.FullName;
+            if (fromRef.InnerType is EnumType || toRef.InnerType is EnumType)
+                return false;
             return fromRef.InnerType.Name == toRef.InnerType.Name;
         }
 
@@ -64,14 +72,19 @@ public static class TypeCaster
             {
                 return composite.FullName == targetComposite.FullName;
             }
-            else if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
+            if (ptr.InnerType is EnumType ptrEnum && tgtPtr.InnerType is EnumType tgtPtrEnum)
             {
-                return true;
+                return ptrEnum.FullName == tgtPtrEnum.FullName;
             }
-            else
+            if (ptr.InnerType is EnumType || tgtPtr.InnerType is EnumType)
             {
                 return false;
             }
+            if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
+            {
+                return true;
+            }
+            return false;
         }
         return false;
     }
@@ -117,8 +130,23 @@ public static class TypeCaster
                 DiagnosticKind.TYPE);
         }
 
+        if (value.Type is EnumType valEnum && targetType is EnumType targetEnum)
+        {
+            if (valEnum.FullName == targetEnum.FullName)
+                return value;
+
+            return ctx.Fail<TypedValue>($"cannot convert '{valEnum.Name}' to '{targetEnum.Name}'",
+                DiagnosticKind.TYPE);
+        }
         if (value.Type is RefType fromRef && targetType is RefType toRef && fromRef.Name == toRef.Name)
         {
+            if (fromRef.InnerType is EnumType fromRefEnum && toRef.InnerType is EnumType toRefEnum &&
+                fromRefEnum.FullName != toRefEnum.FullName)
+            {
+                return ctx.Fail<TypedValue>($"cannot convert '{fromRef.Name}' to '{toRef.Name}'",
+                    DiagnosticKind.TYPE);
+            }
+
             if (fromRef.IsConst && !toRef.IsConst)
             {
                 return ctx.Fail<TypedValue>($"cannot convert const reference to mutable reference.",
@@ -167,6 +195,17 @@ public static class TypeCaster
 
                     return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
             }
+            if (ptr.InnerType is EnumType ptrEnum && tgtPtr.InnerType is EnumType tgtPtrEnum)
+            {
+                if (ptrEnum.FullName == tgtPtrEnum.FullName)
+                    return value;
+
+                return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
+            if (ptr.InnerType is EnumType || tgtPtr.InnerType is EnumType)
+            {
+                return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
+            }
             else if (tgtPtr is RawPointerType)
             {
                 return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
@@ -204,6 +243,20 @@ public static class TypeCaster
             return ctx.Fail<TypedValue>($"cannot cast '{valStruct.FullName}' to '{targetStruct.FullName}'",
                 DiagnosticKind.CAST);
         }
+
+        if (value.Type is EnumType valEnum && targetType is EnumType targetEnum)
+            return valEnum.FullName == targetEnum.FullName ? value : new TypedValue(value.Value, targetEnum);
+
+        if (value.Type is EnumType && targetType.IsInteger &&
+            TryCastNumericExplicit(ctx, new TypedValue(value.Value, BifyType.CreateI32(ctx)), targetType, out var enumToInt))
+            return enumToInt;
+
+        if (value.Type.IsInteger && targetType is EnumType intToEnum &&
+            TryCastNumericExplicit(ctx, value, BifyType.CreateI32(ctx), out var rawI32))
+            return new TypedValue(rawI32.Value, intToEnum);
+
+        if ((value.Type is EnumType || targetType is EnumType) && !CanImplicitCast(value.Type, targetType))
+            return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'", DiagnosticKind.CAST);
 
         if (value.Type.Name == targetType.Name)
             return value;

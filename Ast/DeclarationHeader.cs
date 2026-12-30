@@ -8,7 +8,8 @@ internal enum DeclarationKind
     VARIABLE,
     FUNCTION,
     CLASS,
-    STRUCT
+    STRUCT,
+    ENUM
 }
 
 

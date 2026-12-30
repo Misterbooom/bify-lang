@@ -113,7 +113,8 @@ namespace BifyLang.Lexer
         VAL,
         MUT,
         ARROW,
-        STRUCT
+        STRUCT,
+        ENUM
     }
     public class Token(TokenType type, string value)
     {

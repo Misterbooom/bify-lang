@@ -40,6 +40,8 @@ public class DeclarationDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             case AstStruct astStruct:
                 new StructGen(_ctx).EmitStruct(astStruct);
                 break;
+            case AstEnum:
+                break;
             default:
                 Fail("expected top-level declaration", DiagnosticKind.SYNTAX, node);
                 break;

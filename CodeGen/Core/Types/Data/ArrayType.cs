@@ -84,7 +84,12 @@ public static class ArrayHelper
 
     public static ArrayType GetOrCreateArrayType(CodeGenContext ctx, BifyType itemType)
     {
-        string elemName = itemType is ICompositeType comp ? comp.FullName : itemType.Name;
+        string elemName = itemType switch
+        {
+            ICompositeType comp => comp.FullName,
+            EnumType enumType => enumType.FullName,
+            _ => itemType.Name
+        };
         string arrayName = $"{elemName}[]";
 
         if (ctx.TypeRegistry.TryGetType(arrayName, out var existing) && existing is ArrayType existingArr)

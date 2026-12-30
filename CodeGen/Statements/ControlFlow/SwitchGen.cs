@@ -34,7 +34,7 @@ public class SwitchGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
                 EmitUnionSwitch(astSwitch, exprVal, defaultBlock, endBlock, unionType);
             }
-            else if (exprVal.Type.Type.Kind == LLVMTypeKind.LLVMIntegerTypeKind && AreAllCasesConstantInts(astSwitch))
+            else if (exprVal.Type is not EnumType && exprVal.Type.Type.Kind == LLVMTypeKind.LLVMIntegerTypeKind && AreAllCasesConstantInts(astSwitch))
                 EmitIntegerSwitch(astSwitch, exprVal, defaultBlock, endBlock);
             else
                 EmitFallbackSwitch(astSwitch, exprVal, defaultBlock, endBlock);

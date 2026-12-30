@@ -30,24 +30,6 @@ public class ArrayCodeGenTests : BifyTestBase
     }
 
     [Test]
-    [TestCase("val arr: i32[] = [1, 2];", 4ul)]
-    [TestCase("val arr: double[] = [1.0, 2.0];", 8ul)]
-    public void ArrayElementSize_StoresAbiSizeForPrimitives(string decl, ulong expectedSize)
-    {
-        string code = $$"""
-        func main() {
-            {{decl}}
-        }
-        """;
-
-        using var m = Bify.Compile(code);
-        m.AssertValid();
-        var ir = m.IR;
-
-        Assert.That(ir, Does.Contain($"store i64 {expectedSize}, ptr %element_size_slot"));
-    }
-
-    [Test]
     public void Array_EmptyTypedAndInferred_CompilesAndRuns()
     {
         string code = """

@@ -69,6 +69,17 @@ public static class MemberResolver
 
     public static TypeFlags ResolveTypeFlags(CodeGenContext ctx, AstTypeDecl typeDecl)
     {
+        if (typeDecl is AstEnum)
+        {
+            if (!FlagChecker.ParseEnumFlags(typeDecl.FlagNode, out var enumFlags, out var enumError) &&
+                !string.IsNullOrEmpty(enumError))
+            {
+                ctx.Error(enumError, DiagnosticKind.ATTRIBUTE, typeDecl.FlagNode);
+            }
+
+            return enumFlags;
+        }
+
         bool isStruct = typeDecl is AstStruct;
         if (!FlagChecker.ParseTypeFlags(typeDecl.FlagNode, isStruct, out var flags, out var error) &&
             !string.IsNullOrEmpty(error))

@@ -16,6 +16,7 @@ public static class FlagChecker
     private static readonly HashSet<string> _structAttributeFlags = ["public", "private", "mut", "val"];
     private static readonly HashSet<string> _classFlags = ["public", "private", "static", "final", "abstract"];
     private static readonly HashSet<string> _structFlags = ["public", "private"];
+    private static readonly HashSet<string> _enumFlags = ["public", "private"];
     private static readonly HashSet<string> _variableFlags = ["mut", "val", "weak", "ref"];
     private static readonly HashSet<string> _parameterFlags = ["mut", "val", "ref"];
 
@@ -90,6 +91,16 @@ public static class FlagChecker
         return isStruct ? CheckStructFlags(list, out error) : CheckClassFlags(list, out error);
     }
 
+    public static bool ParseEnumFlags(
+        AstFlag? flagNode,
+        out TypeFlags flags,
+        out string? error)
+    {
+        var list = flagNode?.ToStringArray().ToList() ?? [];
+        flags = MapFlags(list, _typeMap);
+        return CheckEnumFlags(list, out error);
+    }
+
     public static bool ParseFunctionFlags(
         AstFlag? flagNode,
         out AccessLevel accessLevel,
@@ -162,6 +173,9 @@ public static class FlagChecker
 
     public static bool CheckStructFlags(IEnumerable<string> flags, out string? error) =>
         Check(flags, _structFlags, "struct", out error);
+
+    public static bool CheckEnumFlags(IEnumerable<string> flags, out string? error) =>
+        Check(flags, _enumFlags, "enum", out error);
 
 
     private static AccessLevel ParseAccessLevel(List<string> list, AccessLevel defaultLevel)

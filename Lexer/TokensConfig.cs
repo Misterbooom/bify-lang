@@ -46,7 +46,8 @@ namespace BifyLang.Lexer
             { "func", TokenType.FUNCTION },
             { "->", TokenType.ARROW },
             { "...", TokenType.VARIADIC},
-            { "struct", TokenType.STRUCT }
+            { "struct", TokenType.STRUCT },
+            { "enum", TokenType.ENUM }
         };
 
         public static readonly Dictionary<char, TokenType> SingleCharTokens = new()

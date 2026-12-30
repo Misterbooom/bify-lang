@@ -291,6 +291,11 @@ public class ShimGenerator(CodeGenContext ctx) : CodeGenBase(ctx)
             return $"{TypeToC(pointerType.InnerType)}*";
         }
 
+        if (type is EnumType)
+        {
+            return "int32_t";
+        }
+
         return NameToC(_cTypeMap[type.Name]);
     }
 }
