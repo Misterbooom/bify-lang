@@ -10,8 +10,29 @@ namespace BifyLang.Ast.Handlers
 
         public override void HandleToken(Token token)
         {
-            Builder.TokenIndex = _header.BodyStartIndex - 1;
-            if (Builder.IsAtEnd() || Builder.GetNextToken()?.Type != TokenType.LCUR)
+            bool isError = token.Type == TokenType.ERROR;
+            bool isPoison = _header.NameNode.IsPoison || _header.TypeNode?.IsPoison == true;
+            List<AstNode> members = [];
+
+            Builder.TokenIndex = _header.BodyStartIndex;
+            if (!Builder.IsAtEnd())
+            {
+                if (Builder.Peek().Type != TokenType.LCUR)
+                {
+                    Builder.Fail(
+                        isError ? "expected '{' or ';'" : "missing enum body",
+                        DiagnosticKind.SYNTAX,
+                        Builder.PeekTokenOrNull() ?? Builder.GetPreviousToken()
+                    );
+                }
+
+                List<Token> bodyTokens = Builder.GetBlockTokens();
+                Builder.TokenIndex++;
+
+                List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(bodyTokens, TokenType.COMMA);
+                members = BuildMembers(splitedTokens, ref isPoison);
+            }
+            else if (!isError || _header.ParentNodes is not { Length: > 0 })
             {
                 Builder.Fail(
                     "missing enum body",
@@ -20,17 +41,10 @@ namespace BifyLang.Ast.Handlers
                 );
             }
 
-            List<Token> bodyTokens = Builder.GetBlockTokens();
-            Builder.TokenIndex++;
-
-            List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(bodyTokens, TokenType.COMMA);
-            bool isPoison = _header.NameNode.IsPoison || _header.TypeNode?.IsPoison == true;
-            List<AstNode> members = BuildMembers(splitedTokens, ref isPoison);
-
-            Builder.CurrentNode = new AstEnum(token, _header.NameNode, new AstBlock(members), _header.TypeNode, _header.FlagNode)
+            Builder.CurrentNode = new AstEnum(token, _header.NameNode, new AstBlock(members), _header.TypeNode, _header.FlagNode, _header.ParentNodes)
             {
                 IsPoison = isPoison,
-                IsError = token.Type == TokenType.ERROR,
+                IsError = isError,
             };
         }
 

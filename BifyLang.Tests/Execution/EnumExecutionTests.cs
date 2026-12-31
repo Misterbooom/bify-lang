@@ -387,6 +387,96 @@ public class EnumExecutionTests : BifyTestBase
         }
     }
 
+    [Test]
+    public void ErrorSetComposition_WideningUnionSwitchAndComparisons_ExecuteCorrectly()
+    {
+        string code = """
+        error AppError {
+            LoadError,
+            ElseError,
+        }
+
+        error ShittyError {
+            Abracabra,
+        }
+
+        error ErrorSet: AppError, ShittyError;
+
+        error ExtendedError: ErrorSet {
+            ExtraError,
+        }
+
+        func produce(kind: i32) -> ErrorSet | i32 {
+            if (kind == 1) {
+                return AppError.LoadError;
+            }
+            if (kind == 2) {
+                return ShittyError.Abracabra;
+            }
+            if (kind == 3) {
+                return ErrorSet.ElseError;
+            }
+            return 42;
+        }
+
+        func classify(e: ExtendedError) -> i32 {
+            switch (e) {
+                case AppError.LoadError {
+                    return 10;
+                }
+                case ShittyError.Abracabra {
+                    return 20;
+                }
+                case ErrorSet.ElseError {
+                    return 30;
+                }
+                case ExtendedError.ExtraError {
+                    return 40;
+                }
+                default {
+                    return 99;
+                }
+            }
+        }
+
+        func handle(kind: i32) -> i32 {
+            val res: ErrorSet | i32 = produce(kind);
+            switch (res) {
+                case ErrorSet as e {
+                    val wide: ExtendedError = e;
+                    return classify(wide);
+                }
+                case i32 as n {
+                    return n;
+                }
+            }
+            return 0;
+        }
+
+        func main() -> i32 {
+            val a: ErrorSet = AppError.LoadError;
+            val b: ExtendedError = ShittyError.Abracabra;
+            mut eqFlags: i32 = 0;
+            if (a == AppError.LoadError) { eqFlags += 1; }
+            if (AppError.LoadError == a) { eqFlags += 2; }
+            if (a != ShittyError.Abracabra) { eqFlags += 4; }
+            if (b == ShittyError.Abracabra) { eqFlags += 8; }
+
+            println(
+                eqFlags, "|",
+                handle(1), ",",
+                handle(2), ",",
+                handle(3), ",",
+                handle(4), ",",
+                classify(ExtendedError.ExtraError)
+            );
+            return 0;
+        }
+        """;
+
+        AssertExecution(code, "15|10,20,30,42,40", expectedExitCode: 0);
+    }
+
     private static ExecutionResult RunExecutableWithLeakCheck(string exePath, int timeoutMs = 5000)
     {
         var startInfo = new ProcessStartInfo

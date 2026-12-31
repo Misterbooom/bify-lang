@@ -443,4 +443,118 @@ public class EnumCodeGenTests : BifyTestBase
         func main() {}
         """, DiagnosticKind.ATTRIBUTE);
     }
+
+    [Test]
+    public void Parser_ErrorSetWithParentsAndSemicolon_ProducesAstEnumWithParentNodes()
+    {
+        var bag = new DiagnosticBag();
+        var module = Bify.Parse("error ErrorSet: AppError, ShittyError;", bag);
+
+        Assert.That(bag.HasErrors, Is.False);
+        var errorNode = module.ChildNodes.OfType<AstEnum>().Single();
+        Assert.That(errorNode.IsError, Is.True);
+        Assert.That(((AstIdentifier)errorNode.NameNode).Name, Is.EqualTo("ErrorSet"));
+
+        Assert.That(errorNode.ParentNodes.Select(n => ((AstIdentifier)n).Name), Is.EqualTo(new[] { "AppError", "ShittyError" }));
+
+        var body = errorNode.BodyNode as AstBlock;
+        Assert.That(body, Is.Not.Null);
+        Assert.That(body!.ChildNodes, Is.Empty);
+    }
+
+    [Test]
+    public void Compile_ComposedErrorSet_MergesMembersAndPreservesTags()
+    {
+        string code = """
+        error ErrorSet: AppError, ShittyError;
+        error Extended: ErrorSet, AppError {
+            Extra,
+        }
+        error AppError {
+            LoadError,
+            ElseError,
+        }
+        error ShittyError {
+            Abracabra,
+        }
+        func main() {}
+        """;
+
+        using var m = Bify.Compile(code);
+        m.AssertValid();
+
+        var appError = (EnumType)m.Context.TypeRegistry.GetBifyType("main.AppError");
+        var shittyError = (EnumType)m.Context.TypeRegistry.GetBifyType("main.ShittyError");
+        var errorSet = (EnumType)m.Context.TypeRegistry.GetBifyType("main.ErrorSet");
+        var extended = (EnumType)m.Context.TypeRegistry.GetBifyType("main.Extended");
+
+        Assert.That(appError.IsSubErrorOf(errorSet), Is.True);
+        Assert.That(shittyError.IsSubErrorOf(errorSet), Is.True);
+        Assert.That(appError.IsSubErrorOf(extended), Is.True);
+        Assert.That(shittyError.IsSubErrorOf(extended), Is.True);
+        Assert.That(errorSet.IsSubErrorOf(extended), Is.True);
+        Assert.That(errorSet.IsSubErrorOf(appError), Is.False);
+
+        Assert.That(errorSet.Members["LoadError"].Value, Is.EqualTo(appError.Members["LoadError"].Value));
+        Assert.That(errorSet.Members["ElseError"].Value, Is.EqualTo(appError.Members["ElseError"].Value));
+        Assert.That(errorSet.Members["Abracabra"].Value, Is.EqualTo(shittyError.Members["Abracabra"].Value));
+        Assert.That(extended.Members.ContainsKey("Extra"), Is.True);
+        Assert.That(extended.Members["Extra"].Value, Is.Not.EqualTo(appError.Members["LoadError"].Value));
+    }
+
+    [Test]
+    public void ErrorSet_InvalidComposition_RejectedWithExpectedDiagnostics()
+    {
+        AssertCompileError("""
+        error SelfLoop: SelfLoop;
+        func main() {}
+        """, DiagnosticKind.CIRCULAR_INHERITANCE);
+
+        AssertCompileError("""
+        error A: B;
+        error B: A;
+        func main() {}
+        """, DiagnosticKind.CIRCULAR_INHERITANCE);
+
+        AssertCompileError("""
+        enum Plain { One }
+        error Bad: Plain;
+        func main() {}
+        """, DiagnosticKind.TYPE);
+
+        AssertCompileError("""
+        error Bad: i32;
+        func main() {}
+        """, DiagnosticKind.TYPE);
+
+        AssertCompileError("""
+        error A { Dup }
+        error B { Dup }
+        error C: A, B;
+        func main() {}
+        """, DiagnosticKind.NAME);
+
+        AssertCompileError("""
+        error A { One }
+        error B { Two }
+        error Set: A, B;
+        func narrow(e: Set) -> A {
+            return e;
+        }
+        func main() {}
+        """, DiagnosticKind.TYPE);
+
+        AssertCompileError("""
+        error A { One }
+        error B { Two }
+        func cmp() -> bool {
+            return A.One == B.Two;
+        }
+        func main() {}
+        """, DiagnosticKind.TYPE);
+
+        AssertCompileError("error Empty:;", DiagnosticKind.SYNTAX);
+        AssertCompileError("error Trailing: A, ;", DiagnosticKind.SYNTAX);
+        AssertCompileError("error Bodyless;", DiagnosticKind.SYNTAX);
+    }
 }

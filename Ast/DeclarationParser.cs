@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Xml.XPath;
 using BifyLang.Exceptions;
 using BifyLang.Lexer;
@@ -17,7 +18,7 @@ internal class DeclarationParser(AstBuilder builder)
         { TokenType.MUT, DeclarationKind.VARIABLE },
         { TokenType.FUNCTION, DeclarationKind.FUNCTION },
         { TokenType.CLASS, DeclarationKind.CLASS },
-        {TokenType.ERROR, DeclarationKind.ERROR},
+        { TokenType.ERROR, DeclarationKind.ERROR },
         { TokenType.STRUCT, DeclarationKind.STRUCT },
         { TokenType.ENUM, DeclarationKind.ENUM },
         { TokenType.CONSTRUCTOR, DeclarationKind.FUNCTION },
@@ -56,22 +57,32 @@ internal class DeclarationParser(AstBuilder builder)
         //     : ;
         int endIndex;
         int bodyStartIndex;
-        AstNode typeNode = kind switch
+        AstNode? typeNode = null;
+        AstNode[]? parentNodes = null;
+        switch (kind)
         {
-            DeclarationKind.VARIABLE => ParseVariableType(tokens, ref i, keyToken, out endIndex,
-                out bodyStartIndex),
-            DeclarationKind.FUNCTION => ParseFunctionType(tokens, ref i, keyToken, out endIndex,
-                out bodyStartIndex),
-            DeclarationKind.CLASS or DeclarationKind.STRUCT or DeclarationKind.ENUM or DeclarationKind.ERROR => ParseParent(tokens, ref i, keyToken, out endIndex,
-                out bodyStartIndex),
-            _ => throw new InvalidOperationException("Unexpected declaration kind."),
-        };
+            case DeclarationKind.VARIABLE:
+                typeNode = ParseVariableType(tokens, ref i, keyToken, out endIndex, out bodyStartIndex);
+                break;
+            case DeclarationKind.FUNCTION:
+                typeNode = ParseFunctionType(tokens, ref i, keyToken, out endIndex, out bodyStartIndex);
+                break;
+            case DeclarationKind.CLASS or DeclarationKind.STRUCT or DeclarationKind.ENUM:
+                typeNode = ParseParent(tokens, ref i, keyToken, out endIndex, out bodyStartIndex);
+                break;
+            case DeclarationKind.ERROR:
+                parentNodes = ParseErrorParents(tokens, ref i, out endIndex, out bodyStartIndex);
+                break;
+            default:
+                throw new InvalidOperationException("Unexpected declaration kind.");
+        }
         header = new DeclarationHeader
         {
             Kind = kind,
             FlagNode = CreateFlagNode(flags, keyToken),
             NameNode = nameNode,
             TypeNode = typeNode,
+            ParentNodes = parentNodes,
             IsCtorOrDtor = false,
             EndIndex = endIndex,
             BodyStartIndex = bodyStartIndex
@@ -172,15 +183,55 @@ internal class DeclarationParser(AstBuilder builder)
             endIndex = i;
 
             List<Token> parentTokens = TokensFormatter.GetTokensBetween(tokens, ref i, TokenType.COLON, TokenType.LCUR);
-            AstNode parent = _builder.ParseTokens(parentTokens);
-
-            bodyStartIndex = i;
-            return parent;
+            try
+            {
+                AstNode parent = _builder.ParseTokens(parentTokens);
+                bodyStartIndex = i;
+                return parent;
+            }
+            catch (BifyCompilationException)
+            {
+                bodyStartIndex = -1;
+                return new AstPoison(fallbackToken);
+            }
         }
 
         endIndex = i;
         bodyStartIndex = i;
         return null;
+    }
+
+    private AstNode[]? ParseErrorParents(List<Token> tokens, ref int i, out int endIndex, out int bodyStartIndex)
+    {
+        endIndex = i;
+        if (i >= tokens.Count || tokens[i].Type != TokenType.COLON)
+        {
+            bodyStartIndex = i;
+            return null;
+        }
+
+        Token colonTok = tokens[i++];
+        List<Token> parentTokens = TokensFormatter.GetTokensUntil(tokens, ref i, TokenType.LCUR);
+        bodyStartIndex = i;
+
+        List<List<Token>> splitedTokens = TokensFormatter.SplitTokensByType(parentTokens, TokenType.COMMA);
+        if (splitedTokens.Count == 0 || parentTokens.Count(t => t.Type == TokenType.COMMA) != splitedTokens.Count - 1)
+        {
+            _builder.Error("expected error type in parent list", DiagnosticKind.SYNTAX, colonTok);
+            return [new AstPoison(colonTok)];
+        }
+
+        return splitedTokens.Select(group =>
+        {
+            try
+            {
+                return _builder.ParseTokens(group) ?? new AstPoison(group[0]);
+            }
+            catch (BifyCompilationException)
+            {
+                return new AstPoison(group[0]);
+            }
+        }).ToArray();
     }
 
     private AstNode ParseFunctionType(
@@ -241,6 +292,7 @@ internal class DeclarationParser(AstBuilder builder)
             Token barTok = tokens[i++];
             parts.Add(ParseSingleType(builder, tokens, ref i, barTok, "expected type after '|'"));
         }
+
         return new AstUnionType(unionTok, parts.ToArray());
     }
 
@@ -258,6 +310,7 @@ internal class DeclarationParser(AstBuilder builder)
         {
             return new AstPoison(tokens[i++]);
         }
+
         if (tokens[i].Type == TokenType.LPAREN)
         {
             Token openParen = tokens[i++];
@@ -267,15 +320,18 @@ internal class DeclarationParser(AstBuilder builder)
                 builder.Error($"expected ')' in type annotation", DiagnosticKind.SYNTAX, openParen);
                 return new AstPoison(openParen);
             }
+
             i++;
             return ParsePostfixTypes(builder, tokens, ref i, nested);
         }
+
         if (tokens[i].Type != TokenType.IDENTIFIER)
         {
             Token unexpected = tokens[i];
             builder.Error("invalid type annotation", DiagnosticKind.SYNTAX, unexpected);
             return new AstPoison(unexpected);
         }
+
         Token baseTok = tokens[i++];
         AstNode typeNode = new AstIdentifier(baseTok, baseTok.Value);
         while (i < tokens.Count && tokens[i].Type == TokenType.DOT)

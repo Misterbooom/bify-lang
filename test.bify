@@ -5,9 +5,11 @@ error AppError{
     LoadError ,
     ElseError,
 }
-func getError()->AppError | void{
-    return;
+error ErrorSet:AppError, ShittyError {}
+func getError()->AppError | i32 {
+    return 1;
 }
-func main()->AppError| void {
-    return getError();
+func main()->i32{
+    val a = try getError(); 
+    return a;
 }

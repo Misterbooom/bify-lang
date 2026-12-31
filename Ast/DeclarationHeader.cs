@@ -21,5 +21,6 @@ internal readonly record struct DeclarationHeader(
     AstNode TypeNode,
     int EndIndex,
     int BodyStartIndex,
-    bool IsCtorOrDtor = false
+    bool IsCtorOrDtor = false,
+    AstNode[]? ParentNodes = null
 );

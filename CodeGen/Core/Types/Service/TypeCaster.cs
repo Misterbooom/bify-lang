@@ -29,7 +29,7 @@ public static class TypeCaster
         }
 
         if (from is EnumType fromEnum && to is EnumType toEnum)
-            return fromEnum.FullName == toEnum.FullName;
+            return fromEnum.FullName == toEnum.FullName || fromEnum.IsSubErrorOf(toEnum);
         if (from is EnumType { IsError: true } && to is { IntegerBitWidth: >= 32, IsSignedInteger: true })
         {
             return true;
@@ -155,6 +155,8 @@ public static class TypeCaster
         {
             if (valEnum.FullName == targetEnum.FullName)
                 return value;
+            if (valEnum.IsSubErrorOf(targetEnum))
+                return new TypedValue(value.Value, targetEnum);
 
             return ctx.Fail<TypedValue>($"cannot convert '{valEnum.Name}' to '{targetEnum.Name}'",
                 DiagnosticKind.TYPE);

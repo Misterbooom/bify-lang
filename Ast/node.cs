@@ -387,10 +387,14 @@ public abstract class AstTypeDecl(Token token, AstNode nameNode, AstNode bodyNod
 public class AstClass(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode) : AstTypeDecl(token, nameNode, bodyNode, parentNode,flagNode);
 public class AstStruct(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode) : AstTypeDecl(token, nameNode, bodyNode, parentNode,flagNode);
 
-public class AstEnum(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode)
+public class AstEnum(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode, AstNode[]? parentNodes = null)
     : AstTypeDecl(token, nameNode, bodyNode, parentNode, flagNode)
 {
     public required bool IsError { get; init; }
+    public readonly AstNode[] ParentNodes = parentNodes ?? [];
+
+    protected override IEnumerable<(string, AstNode)> GetChildren() =>
+        [.. base.GetChildren(), .. ParentNodes.Select(p => ("Parent: ", p))];
 }
 
 

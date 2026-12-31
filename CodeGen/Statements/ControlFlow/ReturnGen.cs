@@ -65,7 +65,9 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
         else if (_ctx.FunctionReturnType is UnionType unionType)
         {
             var alloca = _ctx.BuildEntryAlloca(unionType.Type, "retUnion");
-            unionType.Init(_ctx, alloca, new TypedValue(LLVMValueRef.CreateConstInt(_ctx.Context.Int1Type, 0),BifyType.CreateVoid(_ctx)), astReturn.ArgumentsNode);
+            unionType.Init(_ctx, alloca,
+                new TypedValue(LLVMValueRef.CreateConstInt(_ctx.Context.Int1Type, 0), BifyType.CreateVoid(_ctx)),
+                astReturn.ArgumentsNode);
             returnValue = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloca, "retUnion_load"), unionType);
         }
 
@@ -82,9 +84,10 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
         {
             _ctx.Builder.BuildRetVoid();
         }
+        else
         {
+            BifyDebug.Log($"Return Type of {_ctx.CurrentScope.FunctionName}: {_ctx.FunctionReturnType}");
             _ctx.Builder.BuildRet(returnValue.Value.Value);
         }
-
     }
 }

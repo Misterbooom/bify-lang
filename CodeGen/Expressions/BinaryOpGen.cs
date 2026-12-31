@@ -72,7 +72,10 @@ public class BinaryOpGen
     {
         if (left.Type is EnumType leftEnum && right.Type is EnumType rightEnum)
         {
-            if (leftEnum.FullName != rightEnum.FullName)
+            bool compatible = leftEnum.FullName == rightEnum.FullName
+                || leftEnum.IsSubErrorOf(rightEnum)
+                || rightEnum.IsSubErrorOf(leftEnum);
+            if (!compatible)
                 return ctx.Fail<TypedValue>(
                     $"operator '{op}' is not supported between '{leftEnum.Name}' and '{rightEnum.Name}'",
                     DiagnosticKind.TYPE, node);
