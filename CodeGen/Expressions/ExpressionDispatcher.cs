@@ -13,6 +13,10 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
 
     public TypedValue EmitExpression(AstNode node, BifyType? expectedType = null)
     {
+        if (node == null)
+        {
+           throw new ArgumentNullException(nameof(node));
+        }
         if (node is AstPoison || node.IsPoison)
         {
             return AbortPoison<TypedValue>();
@@ -34,6 +38,7 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             AstArray astArray => new ArrayGen(_ctx).EmitArray(astArray, expectedType),
             AstNew astNew => new NewGen(_ctx).EmitNew(astNew),
             AstMemberAccess astMemberAccess => new MemberAccessGen(_ctx).EmitMemberAccess(astMemberAccess),
+            AstTry astTry => new TryGen(_ctx).EmitTry(astTry),
             AstIndexOperator astIndexOperator => new IndexOpGen(_ctx).EmitIndexOp(astIndexOperator),
             _ => Fail<TypedValue>($"'{node.Token.Value}' is not an expression", DiagnosticKind.SYNTAX, node),
         };

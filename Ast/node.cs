@@ -448,3 +448,10 @@ public class AstUnionType(Token token, AstNode[] types) : AstNode(token)
     public readonly AstNode[] Types = types;
     protected override IEnumerable<(string Label, AstNode Node)> GetChildren()=>Types.Select(t => ("Type: ", t));
 }
+
+public class AstTry(Token token, AstNode operand) : AstNode(token)
+{
+    public readonly AstNode OperandNode = operand;
+
+    protected override IEnumerable<(string Label, AstNode Node)> GetChildren()=>[("Operand: ", OperandNode)];
+}

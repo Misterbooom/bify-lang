@@ -557,4 +557,40 @@ public class EnumCodeGenTests : BifyTestBase
         AssertCompileError("error Trailing: A, ;", DiagnosticKind.SYNTAX);
         AssertCompileError("error Bodyless;", DiagnosticKind.SYNTAX);
     }
+
+    [Test]
+    public void TryExpression_InvalidOperandTypes_RejectedWithTypeErrors()
+    {
+        AssertCompileError("""
+        func f() -> i32 {
+            return try 42;
+        }
+        func main() {}
+        """, DiagnosticKind.TYPE);
+
+        AssertCompileError("""
+        error E1 { A }
+        error E2 { B }
+        func getErr() -> E1 | E2 {
+            return E1.A;
+        }
+        func f() -> E1 | E2 {
+            val x = try getErr();
+            return E1.A;
+        }
+        func main() {}
+        """, DiagnosticKind.TYPE);
+
+        AssertCompileError("""
+        error E1 { A }
+        func getMulti() -> E1 | i32 | bool {
+            return 1;
+        }
+        func f() -> E1 | i32 {
+            val x = try getMulti();
+            return 1;
+        }
+        func main() {}
+        """, DiagnosticKind.TYPE);
+    }
 }

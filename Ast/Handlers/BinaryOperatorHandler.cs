@@ -157,6 +157,7 @@ namespace BifyLang.Ast.Handlers
                 TokenType.LBRACKET => new ArrayHandler(Builder).GetArrayNode(token),
                 TokenType.STRING or TokenType.CHAR => NodeConverter.TokenToNode(token, Builder),
                 TokenType.LPAREN => ParseParenthesizedExpression(),
+                TokenType.TRY => ParseTryOperator(token),
                 TokenType.NEW => new NewHandler(Builder).ParseNewExpression(token),
                 _ => Builder.Fail<AstNode>(
                     $"Unexpected primary token '{token.Value}'.",
@@ -342,6 +343,12 @@ namespace BifyLang.Ast.Handlers
             return binaryOp;
         }
 
+        private AstNode ParseTryOperator(Token token)
+        {
+            AstNode operand = ParsePrimary();
+
+            return new AstTry(token, operand);
+        }
         private AstNode HandleUnaryOperator(Token opToken)
         {
             AstNode operand = ParsePrimary();

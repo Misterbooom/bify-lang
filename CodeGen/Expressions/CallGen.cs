@@ -22,9 +22,12 @@ public class CallGen(CodeGenContext ctx) : CodeGenBase(ctx)
             return HandleBaseCall(call);
         if (call.CallableName is AstMemberAccess)
             return HandleMemberCall(call);
-        if (call.CallableName is AstIdentifier id && id.Name is "println" or "print")
+        if (call.CallableName is AstIdentifier id)
         {
-            return BuiltinFunctions.HandlePrint(_ctx, call, id.Name);
+            if (id.Name is "println" or "print")
+                return BuiltinFunctions.HandlePrint(_ctx, call, id.Name);
+            if (id.Name == "__bify_get_tag")
+                return BuiltinFunctions.HandleGetTag(_ctx, call);
         }
         var target = new ExpressionDispatcher(_ctx).EmitExpression(call.CallableName);
         if (target.Type is not CallableType fn)

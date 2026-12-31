@@ -55,6 +55,20 @@ public static class BuiltinFunctions
         return (func, fnType);
     }
 
+    public static TypedValue HandleGetTag(CodeGenContext ctx, AstCall call)
+    {
+        if (call.Arguments.Length != 1)
+            return ctx.Fail<TypedValue>("'__bify_get_tag' expects 1 argument", DiagnosticKind.TYPE, call);
+
+        var arg = new ExpressionDispatcher(ctx).EmitExpression(call.Arguments[0]);
+        if (arg.Type is not UnionType)
+            return ctx.Fail<TypedValue>($"'__bify_get_tag' expects a union type, found '{arg.Type.Name}'",
+                DiagnosticKind.TYPE, call.Arguments[0]);
+
+        var tag = ctx.Builder.BuildExtractValue(arg.Value, 0, "tag");
+        return new TypedValue(tag, BifyType.CreateI32(ctx));
+    }
+
     public static TypedValue HandlePrint(CodeGenContext ctx, AstCall call, string name)
     {
         var rawArgs = ArgumentResolver.GetArguments(ctx, call.Arguments);

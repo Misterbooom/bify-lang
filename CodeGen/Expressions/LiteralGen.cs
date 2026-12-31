@@ -14,7 +14,7 @@ public class LiteralGen
     public static TypedValue EmitInteger(CodeGenContext ctx, AstInteger node, BifyType? expectedType = null)
     {
         BifyType type = expectedType is { IsInteger: true } ? expectedType : BifyType.CreateI32(ctx);
-        ulong rawValue = type.IsUnsignedInteger && node.Token.Value != null && ulong.TryParse(node.Token.Value, out var parsed)
+        ulong rawValue = type.IsUnsignedInteger && ulong.TryParse(node.Token.Value, out var parsed)
             ? parsed
             : unchecked((ulong)Convert.ToInt64(node.Value));
 

@@ -27,7 +27,7 @@ public class CodeGenContext : IDisposable
     public Scope CurrentScope
     {
         get => ModuleContext.CurrentScope;
-        private set => ModuleContext.CurrentScope = value;
+        set => ModuleContext.CurrentScope = value;
     }
 
     public ICompositeType? CurrentCompositeType = null;

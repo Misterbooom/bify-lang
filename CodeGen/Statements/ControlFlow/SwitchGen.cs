@@ -119,6 +119,10 @@ public class SwitchGen(CodeGenContext ctx) : CodeGenBase(ctx)
                     cast.TypeNode);
             }
 
+            if (type is EnumType { IsError: true })
+            {
+                tag = -tag;
+            }
             var tagVal = LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, (ulong)tag, false);
             var caseBlock = _ctx.FunctionEntry.Parent.AppendBasicBlock($"case.{i}");
             cases[i] = (tagVal, caseBlock, type, id.Name);

@@ -5,6 +5,7 @@ using System.Linq;
 using BifyLang.Ast;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.Exceptions;
+using Type = LLVMSharp.Type;
 
 namespace BifyLang.CodeGen.Core.Types.Data;
 
@@ -31,12 +32,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
     public int TypeToTag(BifyType type)
     {
-        if (_typeToTag.TryGetValue(type.Name, out int value))
-        {
-            return value;
-        }
-
-        return -1;
+        return _typeToTag.GetValueOrDefault(type.Name, -1);
     }
 
     public void Init(CodeGenContext ctx, LLVMValueRef alloca, TypedValue val, AstNode? fallbackNode)
@@ -50,17 +46,28 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
             return;
         }
 
+        var isError = val.Type is EnumType { IsError: true };
+        var payload = val.Value;
         var tag = ResolveTag(ctx, val, fallbackNode);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
         var payloadSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 1, "payloadSlot");
-        ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)tag, false), tagSlot);
+        if (isError)
+        {
+            ctx.Builder.BuildStore(ctx.Builder.BuildNeg(val.Value, "neqTag"), tagSlot);
+        }
+        else
+        {
+            ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)tag, isError), tagSlot);
+        }
+
         if (val.Type.IsReference)
         {
             ctx.HeapControl.BuildArcStoreInit(payloadSlot, val, false);
             return;
         }
 
-        ctx.Builder.BuildStore(val.Value, payloadSlot);
+
+        ctx.Builder.BuildStore(payload, payloadSlot);
     }
 
     public void Store(CodeGenContext ctx, LLVMValueRef alloca, TypedValue val, AstNode fallbackNode)
@@ -84,6 +91,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
             return;
         }
 
+        var isError = val.Type is EnumType { IsError: true };
         var tag = ResolveTag(ctx, val, fallbackNode);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
         if (val.Type.IsReference)
@@ -94,7 +102,14 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
         }
 
         Release(ctx, alloca);
-        ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)tag, false), tagSlot);
+        if (isError)
+        {
+            ctx.Builder.BuildStore(ctx.Builder.BuildNeg(val.Value, "neqTag"), tagSlot);
+        }
+        else
+        {
+            ctx.Builder.BuildStore(LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)tag, isError), tagSlot);
+        }
         var payloadSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 1, "payloadSlot");
         ctx.Builder.BuildStore(val.Value, payloadSlot);
     }
@@ -159,12 +174,13 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
 
         var unionPtr = func.GetParam(0);
         var lineVal = func.GetParam(1);
-
+        var zero = LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, 0);
         var tagSlot = ctx.Builder.BuildStructGEP2(Type, unionPtr, 0, "tagSlot");
         var tag = ctx.Builder.BuildLoad2(ctx.Context.Int32Type, tagSlot, "tagLoaded");
         var arcCountVal = LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)ArcCount, false);
-        var isArc = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, tag, arcCountVal, "isArc");
-
+        var ult = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, tag, arcCountVal, "ultTag");
+        var ugt = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGT, tag, zero, "ugtTag");
+        var isArc = ctx.Builder.BuildAnd(ult, ugt, "isArc");
         ctx.Builder.BuildCondBr(isArc, opBlock, mergeBlock);
 
         ctx.Builder.PositionAtEnd(opBlock);

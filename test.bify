@@ -6,10 +6,19 @@ error AppError{
     ElseError,
 }
 error ErrorSet:AppError, ShittyError {}
-func getError()->AppError | i32 {
-    return 1;
+class Yeah{}
+func getError()->AppError | i32|i8* {
+    return "12";
 }
-func main()->i32{
-    val a = try getError(); 
-    return a;
+func main()->AppError  | ShittyError | i32 | i8*{
+    
+    val a:AppError | ShittyError | i32 | i8*| Yeah = getError(); 
+    switch(a){
+        case ShittyError as shit {
+            println(shit as i32);
+        }
+    }
+    println(__bify_get_tag(a));
+    return 0;
+    
 }

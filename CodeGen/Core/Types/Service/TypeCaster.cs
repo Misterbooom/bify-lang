@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.Linq;
 using BifyLang.CodeGen.Core.Context;
 using BifyLang.CodeGen.Core.Types.Data;
@@ -115,8 +116,20 @@ public static class TypeCaster
 
     public static TypedValue ImplicitCast(CodeGenContext ctx, TypedValue value, BifyType targetType)
     {
+
         if (targetType is UnionType unionType)
         {
+            if (value.Type is UnionType valUnion && valUnion.InnerTypes.All(unionType.InnerTypes.Contains))
+            {
+                var tag = ctx.Builder.BuildExtractValue(value.Value, 0,"tagSlot");
+                var mapped = MapTagSwitch(
+                    ctx,
+                    tag,
+                    valUnion.InnerTypes.ToDictionary(
+                        i => valUnion.TypeToTag(i),
+                        i => unionType.TypeToTag(i)));
+                return new TypedValue(mapped, targetType);
+            }
             if (value.Type.Name == "null" &&
                 unionType.InnerTypes.Count(i => i.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind) > 1)
             {
@@ -450,5 +463,42 @@ public static class TypeCaster
 
         result = default;
         return false;
+    }
+
+    private static LLVMValueRef MapTagSwitch(CodeGenContext ctx, LLVMValueRef val, Dictionary<int, int> map)
+    {
+        var entries = map.Where(kv => kv.Key != kv.Value).ToList();
+        var intType = ctx.Context.Int32Type;
+        var fn = ctx.Builder.InsertBlock.Parent;
+        var defaultBb = ctx.Context.AppendBasicBlock(fn, "tag.default");
+        var mergeBb = ctx.Context.AppendBasicBlock(fn, "tag.merge");
+
+        var sw = ctx.Builder.BuildSwitch(val, defaultBb, (uint)entries.Count);
+
+        var incomingVals = new LLVMValueRef[entries.Count + 1];
+        var incomingBlocks = new LLVMBasicBlockRef[entries.Count + 1];
+
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var (from, to) = entries[i];
+            var caseBb = ctx.Context.AppendBasicBlock(fn, $"tag.{from}");
+            sw.AddCase(LLVMValueRef.CreateConstInt(intType, (ulong)from), caseBb);
+
+            ctx.Builder.PositionAtEnd(caseBb);
+            ctx.Builder.BuildBr(mergeBb);
+
+            incomingVals[i] = LLVMValueRef.CreateConstInt(intType, (ulong)to);
+            incomingBlocks[i] = caseBb;
+        }
+
+        ctx.Builder.PositionAtEnd(defaultBb);
+        ctx.Builder.BuildBr(mergeBb);
+        incomingVals[^1] = val;
+        incomingBlocks[^1] = defaultBb;
+
+        ctx.Builder.PositionAtEnd(mergeBb);
+        var phi = ctx.Builder.BuildPhi(intType, "tag.mapped");
+        phi.AddIncoming(incomingVals, incomingBlocks, (uint)incomingVals.Length);
+        return phi;
     }
 }

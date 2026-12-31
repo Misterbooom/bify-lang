@@ -13,7 +13,8 @@ namespace BifyLang.Lexer
             { "while", TokenType.WHILE },
             { "break", TokenType.BREAK },
             { "continue", TokenType.CONTINUE },
-            {"error", TokenType.ERROR},
+            { "try", TokenType.TRY },
+            { "error", TokenType.ERROR },
             { "return", TokenType.RETURN },
             { "<=", TokenType.LTEQ },
             { ">=", TokenType.GTEQ },
@@ -46,7 +47,7 @@ namespace BifyLang.Lexer
             { "is", TokenType.IS },
             { "func", TokenType.FUNCTION },
             { "->", TokenType.ARROW },
-            { "...", TokenType.VARIADIC},
+            { "...", TokenType.VARIADIC },
             { "struct", TokenType.STRUCT },
             { "enum", TokenType.ENUM }
         };
@@ -73,7 +74,7 @@ namespace BifyLang.Lexer
             { '%', TokenType.MOD },
             { '<', TokenType.LT },
             { '>', TokenType.GT },
-            {'|', TokenType.UNION},
+            { '|', TokenType.UNION },
             { '!', TokenType.NOT },
         };
 

@@ -218,10 +218,24 @@ public static class TypeResolver
 
             types.Add(resolvedType);
         }
+
+        int GetRank(BifyType type)
+        {
+           return type switch
+           {
+               ClassType => 0,
+               EnumType { IsError: true } => 2,
+               _ => 1
+           };
+
+        }
         types.Sort((a, b) =>
         {
-            int refCmp = b.IsReference.CompareTo(a.IsReference);
-            return refCmp != 0 ? refCmp : String.Compare(a.Name, b.Name, StringComparison.Ordinal);
+            int rankA = GetRank(a);
+            int rankB = GetRank(b);
+            if (rankA != rankB)
+                return rankA.CompareTo(rankB);
+            return string.Compare(a.Name, b.Name, StringComparison.Ordinal);
         });
         var duplicates = types
             .GroupBy(x => x)
@@ -238,8 +252,15 @@ public static class TypeResolver
         if (!CheckForInheritanceOverlap(ctx, types.ToArray(), unionType, strict))
         {
             return false;
-        }
+         }
 
+        var (name, type) = CreateUnion(ctx, types);
+        resolvedType = type;
+        return true;
+    }
+
+    public static (string name, UnionType type) CreateUnion(CodeGenContext ctx, List<BifyType> types)
+    {
         ulong maxAlign = 0;
         ulong maxSize = 0;
         for (int i = 0; i < types.Count; i++)
@@ -255,8 +276,7 @@ public static class TypeResolver
         var name = "union_" + string.Join("_", types.Select(t => t.Name));
         if (ctx.TypeRegistry.TryGetType(name, out var t))
         {
-            resolvedType = t;
-            return true;
+            return (name,(UnionType) t);
         }
 
         var structType = ctx.Context.CreateNamedStruct(name);
@@ -281,9 +301,9 @@ public static class TypeResolver
 
         var count = (maxSize + maxAlign - 1) / maxAlign;
         structType.StructSetBody([ctx.Context.Int32Type, LLVMTypeRef.CreateArray(alignType, (uint)count)], false);
-        resolvedType = new UnionType(name, structType, types.ToArray(), maxSize, maxAlign);
-        ctx.TypeRegistry.Register(name, resolvedType);
-        return true;
+        var type = new UnionType(name, structType, types.ToArray(), maxSize, maxAlign);
+        ctx.TypeRegistry.Register(name, type);
+        return (name, type);
     }
 
     private static List<AstNode> FlatUnion(AstUnionType unionType, CodeGenContext ctx)
@@ -297,7 +317,7 @@ public static class TypeResolver
             }
             else
             {
-               res.Add(typeNode);
+                res.Add(typeNode);
             }
         }
 
