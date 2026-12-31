@@ -15,10 +15,12 @@ public static class TypeCaster
         {
             return fromUnion.Name == toUnion.Name;
         }
+
         if (to is UnionType unionType)
         {
-           return unionType.InnerTypes.Any(i => CanImplicitCast(from, i));
+            return unionType.InnerTypes.Any(i => CanImplicitCast(from, i));
         }
+
         if (from is ClassType fromClass && to is ClassType toClass)
             return fromClass.IsSubclassOf(toClass);
         if (from is StructType fromStruct && to is StructType toStruct)
@@ -45,8 +47,8 @@ public static class TypeCaster
         if (from is RefType refType && to is PointerType targetPtr && targetPtr is not RawPointerType)
         {
             return refType.InnerType is StructType fromStructInner
-                && targetPtr.InnerType is StructType toStructInner
-                && fromStructInner.FullName == toStructInner.FullName;
+                   && targetPtr.InnerType is StructType toStructInner
+                   && fromStructInner.FullName == toStructInner.FullName;
         }
 
         if (from.Name == to.Name)
@@ -75,20 +77,25 @@ public static class TypeCaster
             {
                 return composite.FullName == targetComposite.FullName;
             }
+
             if (ptr.InnerType is EnumType ptrEnum && tgtPtr.InnerType is EnumType tgtPtrEnum)
             {
                 return ptrEnum.FullName == tgtPtrEnum.FullName;
             }
+
             if (ptr.InnerType is EnumType || tgtPtr.InnerType is EnumType)
             {
                 return false;
             }
+
             if (ptr.InnerType.Name == tgtPtr.InnerType.Name)
             {
                 return true;
             }
+
             return false;
         }
+
         return false;
     }
 
@@ -110,9 +117,20 @@ public static class TypeCaster
     {
         if (targetType is UnionType unionType)
         {
-            if (value.Type.Name == "null" && unionType.InnerTypes.Count(i => i.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind) > 1)
+            if (value.Type.Name == "null" &&
+                unionType.InnerTypes.Count(i => i.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind) > 1)
             {
                 return ctx.Fail<TypedValue>("ambiguous null assignment", DiagnosticKind.TYPE);
+            }
+
+            if (value.Type.Name == "void")
+            {
+                if (unionType.InnerTypes.All(i => i.Name != "void"))
+                {
+                    return ctx.Fail<TypedValue>($"cannot return void via union {unionType.Name}", DiagnosticKind.TYPE);
+                }
+
+                return new TypedValue(LLVMValueRef.CreateConstInt(ctx.Context.Int1Type, 0), value.Type);
             }
 
             for (var i = 0; i < unionType.InnerTypes.Length; i++)
@@ -122,8 +140,8 @@ public static class TypeCaster
                     return ImplicitCast(ctx, value, unionType.InnerTypes[i]);
                 }
             }
-
         }
+
         if (value.Type is ClassType valClass && targetType is ClassType tgtClass)
         {
             if (valClass.IsSubclassOf(tgtClass))
@@ -144,11 +162,13 @@ public static class TypeCaster
 
         if (value.Type is EnumType { IsError: true } && targetType is { IntegerBitWidth: >= 32, IsSignedInteger: true })
         {
-            if (TryCastNumericImplicit(ctx, new TypedValue(value.Value, BifyType.CreateI32(ctx)), targetType, out var res))
+            if (TryCastNumericImplicit(ctx, new TypedValue(value.Value, BifyType.CreateI32(ctx)), targetType,
+                    out var res))
             {
                 return res;
             }
         }
+
         if (value.Type is RefType fromRef && targetType is RefType toRef && fromRef.Name == toRef.Name)
         {
             if (fromRef.InnerType is EnumType fromRefEnum && toRef.InnerType is EnumType toRefEnum &&
@@ -206,6 +226,7 @@ public static class TypeCaster
 
                     return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
             }
+
             if (ptr.InnerType is EnumType ptrEnum && tgtPtr.InnerType is EnumType tgtPtrEnum)
             {
                 if (ptrEnum.FullName == tgtPtrEnum.FullName)
@@ -213,6 +234,7 @@ public static class TypeCaster
 
                 return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
             }
+
             if (ptr.InnerType is EnumType || tgtPtr.InnerType is EnumType)
             {
                 return ctx.Fail<TypedValue>($"cannot convert '{ptr.Name}' to '{tgtPtr.Name}'", DiagnosticKind.TYPE);
@@ -259,7 +281,8 @@ public static class TypeCaster
             return valEnum.FullName == targetEnum.FullName ? value : new TypedValue(value.Value, targetEnum);
 
         if (value.Type is EnumType && targetType.IsInteger &&
-            TryCastNumericExplicit(ctx, new TypedValue(value.Value, BifyType.CreateI32(ctx)), targetType, out var enumToInt))
+            TryCastNumericExplicit(ctx, new TypedValue(value.Value, BifyType.CreateI32(ctx)), targetType,
+                out var enumToInt))
             return enumToInt;
 
         if (value.Type.IsInteger && targetType is EnumType intToEnum &&
@@ -275,7 +298,8 @@ public static class TypeCaster
         if (value.Type is RefType refType && targetType is PointerType)
         {
             if (refType.InnerType is not StructType)
-                return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'", DiagnosticKind.CAST);
+                return ctx.Fail<TypedValue>($"cannot cast '{value.Type.Name}' to '{targetType.Name}'",
+                    DiagnosticKind.CAST);
 
             return CastPointer(ctx, value, targetType, "cast_ptr");
         }
@@ -306,6 +330,7 @@ public static class TypeCaster
         {
             return ctx.Fail<TypedValue>("pointer casts require unsafe context.", DiagnosticKind.CAST);
         }
+
         var result = new TypedValue(value.Value, targetType, value.IsWeak);
         return result;
     }

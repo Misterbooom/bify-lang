@@ -86,6 +86,7 @@ public class BifyCompiler
                 {
                     File.WriteAllText(outputFilePath, module.ToString());
                 }
+                Console.Error.WriteLine(module.ToString());
                 throw new InvalidOperationException("Module verification failed.");
             }
 

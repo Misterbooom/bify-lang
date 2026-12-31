@@ -17,7 +17,7 @@ public class FunctionPathChecker
     private readonly CodeGenContext? _ctx;
     private readonly bool _isVoid;
 
-    public FunctionPathChecker(BifyType functionType, AstNode? node, AstNode nameNode,CodeGenContext? ctx = null)
+    public FunctionPathChecker(BifyType functionType, AstNode? node, AstNode nameNode, CodeGenContext? ctx = null)
     {
         _functionType = functionType;
         _ctx = ctx;
@@ -33,13 +33,13 @@ public class FunctionPathChecker
     }
 
     public FunctionPathChecker(AstFunctionDecl functionDecl, CodeGenContext ctx)
-        : this(TypeResolver.Resolve(functionDecl.TypeNode, ctx), functionDecl.BlockNode,functionDecl.FunctionNameNode, ctx)
+        : this(TypeResolver.Resolve(functionDecl.TypeNode, ctx), functionDecl.BlockNode, functionDecl.FunctionNameNode,
+            ctx)
     {
     }
 
     public bool Check(AstNode? node)
     {
-
         if (node == null) return false;
 
         if (_ctx != null && node.Token is { Line: > 0 })
@@ -63,11 +63,13 @@ public class FunctionPathChecker
     {
         return Check(astUnsafe.BodyNode);
     }
+
     private bool CheckReturn(AstReturn astReturn)
     {
         bool hasArgs = astReturn.ArgumentsNode != null;
 
-        if (!hasArgs && !_isVoid)
+        bool isUnionReturnVoid = _functionType is UnionType unionType && unionType.InnerTypes.Any(i => i.Name == "void");
+        if (!hasArgs && !_isVoid && !isUnionReturnVoid)
         {
             _ctx?.Fail($"expected type '{_functionType.Name}', found 'void'", DiagnosticKind.TYPE, astReturn);
         }
@@ -164,6 +166,7 @@ public class FunctionPathChecker
             if (HasBreak(stmt))
                 return true;
         }
+
         return false;
     }
 }

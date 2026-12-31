@@ -5,11 +5,9 @@ error AppError{
     LoadError ,
     ElseError,
 }
-func getError()->AppError | i32{
-    return AppError.ElseError;
+func getError()->AppError | void{
+    return;
 }
-func main() -> i32 {
-    
-    
+func main()->AppError| void {
     return getError();
 }

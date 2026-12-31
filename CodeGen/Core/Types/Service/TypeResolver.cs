@@ -215,6 +215,7 @@ public static class TypeResolver
             {
                 return false;
             }
+
             types.Add(resolvedType);
         }
         types.Sort((a, b) =>

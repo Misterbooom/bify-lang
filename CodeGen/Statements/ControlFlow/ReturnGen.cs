@@ -6,6 +6,7 @@ using BifyLang.CodeGen.Core.Types.Data;
 using BifyLang.CodeGen.Core.Types.Service;
 using BifyLang.CodeGen.Expressions;
 using BifyLang.Exceptions;
+using LLVMSharp.Interop;
 
 namespace BifyLang.CodeGen.Statements.ControlFlow;
 
@@ -39,7 +40,8 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
                     {
                         var alloc = _ctx.BuildEntryAlloca(unionType.Type, "retUnion");
                         unionType.Init(_ctx, alloc, returnValue.Value, astReturn.ArgumentsNode);
-                        returnValue = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloc, "loadUnion"), unionType);
+                        returnValue = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloc, "loadUnion"),
+                            unionType);
                     }
                 }
                 else if (returnValue.Value.IsReference)
@@ -58,9 +60,13 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
                         }
                     }
                 }
-
-
             }
+        }
+        else if (_ctx.FunctionReturnType is UnionType unionType)
+        {
+            var alloca = _ctx.BuildEntryAlloca(unionType.Type, "retUnion");
+            unionType.Init(_ctx, alloca, new TypedValue(LLVMValueRef.CreateConstInt(_ctx.Context.Int1Type, 0),BifyType.CreateVoid(_ctx)), astReturn.ArgumentsNode);
+            returnValue = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, alloca, "retUnion_load"), unionType);
         }
 
         _ctx.ReleaseScopesUpTo(null);
@@ -73,8 +79,12 @@ public class ReturnGen(CodeGenContext ctx) : CodeGenBase(ctx)
         }
 
         if (!returnValue.HasValue)
+        {
             _ctx.Builder.BuildRetVoid();
-        else
+        }
+        {
             _ctx.Builder.BuildRet(returnValue.Value.Value);
+        }
+
     }
 }

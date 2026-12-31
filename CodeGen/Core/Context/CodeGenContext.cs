@@ -73,7 +73,7 @@ public class CodeGenContext : IDisposable
     }
 
     public unsafe ulong GetAbiSize(LLVMTypeRef type) =>
-        LLVM.ABISizeOfType(DataLayout, type);
+        type.Kind == LLVMTypeKind.LLVMVoidTypeKind ? 0 : LLVM.ABISizeOfType(DataLayout, type);
 
     private SourceLocation CreateLocation(AstNode? node)
     {
