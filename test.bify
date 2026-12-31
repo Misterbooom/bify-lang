@@ -7,17 +7,13 @@ error AppError{
 }
 error ErrorSet:AppError, ShittyError {}
 class Yeah{}
-func getError()->AppError | i32|i8* {
-    return "12";
+func getError()->AppError | i32|i8* | Yeah {
+
+    return new Yeah();
 }
-func main()->AppError  | ShittyError | i32 | i8*{
+func main()->AppError  | ShittyError |  Yeah | i32 | i8*{
     
-    val a:AppError | ShittyError | i32 | i8*| Yeah = getError(); 
-    switch(a){
-        case ShittyError as shit {
-            println(shit as i32);
-        }
-    }
+    val a:AppError | ShittyError | i32 | i8*| Yeah = try getError(); 
     println(__bify_get_tag(a));
     return 0;
     

@@ -116,20 +116,26 @@ public static class TypeCaster
 
     public static TypedValue ImplicitCast(CodeGenContext ctx, TypedValue value, BifyType targetType)
     {
-
         if (targetType is UnionType unionType)
         {
-            if (value.Type is UnionType valUnion && valUnion.InnerTypes.All(unionType.InnerTypes.Contains))
+            if (value.Type is UnionType valUnion && valUnion.InnerTypes.All(unionType.InnerTypes.Contains) &&
+                valUnion.Name != targetType.Name)
             {
-                var tag = ctx.Builder.BuildExtractValue(value.Value, 0,"tagSlot");
+                BifyDebug.Log($"Value of {valUnion.Name}: {value.Value}");
+                var tag = ctx.Builder.BuildExtractValue(value.Value, 0, "tag");
+                var payload = ctx.Builder.BuildExtractValue(value.Value, 1, "payload");
                 var mapped = MapTagSwitch(
                     ctx,
                     tag,
                     valUnion.InnerTypes.ToDictionary(
                         i => valUnion.TypeToTag(i),
                         i => unionType.TypeToTag(i)));
-                return new TypedValue(mapped, targetType);
+                var alloc = ctx.BuildEntryAlloca(targetType.Type, "mapUnion");
+                unionType.Clone(ctx, alloc, payload, mapped);
+                var newUnion = ctx.Builder.BuildLoad2(targetType.Type, alloc, "loadUnion");
+                return new TypedValue(newUnion, unionType);
             }
+
             if (value.Type.Name == "null" &&
                 unionType.InnerTypes.Count(i => i.Type.Kind == LLVMTypeKind.LLVMPointerTypeKind) > 1)
             {
@@ -468,6 +474,10 @@ public static class TypeCaster
     private static LLVMValueRef MapTagSwitch(CodeGenContext ctx, LLVMValueRef val, Dictionary<int, int> map)
     {
         var entries = map.Where(kv => kv.Key != kv.Value).ToList();
+        if (entries.Count == 0)
+        {
+            return val;
+        }
         var intType = ctx.Context.Int32Type;
         var fn = ctx.Builder.InsertBlock.Parent;
         var defaultBb = ctx.Context.AppendBasicBlock(fn, "tag.default");

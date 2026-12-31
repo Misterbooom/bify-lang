@@ -10,7 +10,7 @@ namespace BifyLang.CodeGen.Expressions;
 
 public class TryGen(CodeGenContext ctx) : CodeGenBase(ctx)
 {
-    public TypedValue EmitTry(AstTry astTry)
+    public TypedValue EmitTry(AstTry astTry, BifyType? expectedType = null)
     {
         var val = new ExpressionDispatcher(_ctx).EmitExpression(astTry.OperandNode);
         if (val.Type is not UnionType unionType || !unionType.InnerTypes.Any(i => i is EnumType { IsError: true }))
@@ -27,12 +27,8 @@ public class TryGen(CodeGenContext ctx) : CodeGenBase(ctx)
                 astTry.OperandNode);
         }
 
-        var alloc = _ctx.BuildEntryAlloca(val.Type.Type, "unionAlloca");
-        _ctx.Builder.BuildStore(val.Value, alloc);
-
-        val = new TypedValue(alloc, val.Type);
         var zero = LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, 0);
-        var tag = _ctx.Builder.BuildLoad2(_ctx.Context.Int32Type, val.Value, "tag");
+        var tag = _ctx.Builder.BuildExtractValue(val.Value, 0, "tag");
         var isError = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLT, tag, zero);
         var errorBlock = _ctx.FunctionEntry.Parent.AppendBasicBlock("onError");
         var successBlock = _ctx.FunctionEntry.Parent.AppendBasicBlock("onSuccess");
@@ -58,22 +54,14 @@ public class TryGen(CodeGenContext ctx) : CodeGenBase(ctx)
         var scope = _ctx.CurrentScope;
         _ctx.ReleaseScopesUpTo(null);
         val = TypeCaster.ImplicitCast(_ctx, val, _ctx.FunctionReturnType);
-        if (val.Type is UnionType unionType)
-        {
-            val = new TypedValue(_ctx.Builder.BuildLoad2(unionType.Type, val.Value, "unionLoad"), unionType);
-        }
         _ctx.Builder.BuildRet(val.Value);
         _ctx.CurrentScope = scope;
     }
 
     private TypedValue OnSuccess(TypedValue val, BifyType successType, LLVMBasicBlockRef successBlock)
     {
-        var unionType = (UnionType)val.Type;
         _ctx.Builder.PositionAtEnd(successBlock);
-
-        var payloadSlot = _ctx.Builder.BuildStructGEP2(unionType.Type, val.Value, 1, "payloadSlot");
-        var payload = _ctx.Builder.BuildLoad2(successType.Type, payloadSlot, "payload");
-        val = TypeCaster.ImplicitCast(_ctx, new TypedValue(payload, successType), _ctx.FunctionReturnType);
+        successBlock.MoveAfter(_ctx.FunctionEntry.Parent.LastBasicBlock);
         return val;
     }
 }

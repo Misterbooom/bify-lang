@@ -70,6 +70,14 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
         ctx.Builder.BuildStore(payload, payloadSlot);
     }
 
+    public void Clone(CodeGenContext ctx, LLVMValueRef alloca, LLVMValueRef payload, LLVMValueRef tag)
+    {
+        var tagSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 0, "tagSlot");
+        var payloadSlot = ctx.Builder.BuildStructGEP2(Type, alloca, 1, "payloadSlot");
+        ctx.Builder.BuildStore(tag, tagSlot);
+        ctx.Builder.BuildStore(payload, payloadSlot);
+    }
+
     public void Store(CodeGenContext ctx, LLVMValueRef alloca, TypedValue val, AstNode fallbackNode)
     {
         if (val.Type is UnionType unionType && unionType.Name == Name)
@@ -179,7 +187,7 @@ public class UnionType(string name, LLVMTypeRef type, BifyType[] innerTypes, ulo
         var tag = ctx.Builder.BuildLoad2(ctx.Context.Int32Type, tagSlot, "tagLoaded");
         var arcCountVal = LLVMValueRef.CreateConstInt(ctx.Context.Int32Type, (ulong)ArcCount, false);
         var ult = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntULT, tag, arcCountVal, "ultTag");
-        var ugt = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGT, tag, zero, "ugtTag");
+        var ugt = ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntUGE, tag, zero, "ugtTag");
         var isArc = ctx.Builder.BuildAnd(ult, ugt, "isArc");
         ctx.Builder.BuildCondBr(isArc, opBlock, mergeBlock);
 
