@@ -6,6 +6,7 @@ namespace BifyLang.Ast;
 internal enum DeclarationKind
 {
     VARIABLE,
+    ERROR,
     FUNCTION,
     CLASS,
     STRUCT,

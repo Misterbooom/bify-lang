@@ -29,7 +29,8 @@ namespace BifyLang.Ast.Handlers
 
             Builder.CurrentNode = new AstEnum(token, _header.NameNode, new AstBlock(members), _header.TypeNode, _header.FlagNode)
             {
-                IsPoison = isPoison
+                IsPoison = isPoison,
+                IsError = token.Type == TokenType.ERROR,
             };
         }
 

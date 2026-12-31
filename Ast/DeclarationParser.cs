@@ -17,6 +17,7 @@ internal class DeclarationParser(AstBuilder builder)
         { TokenType.MUT, DeclarationKind.VARIABLE },
         { TokenType.FUNCTION, DeclarationKind.FUNCTION },
         { TokenType.CLASS, DeclarationKind.CLASS },
+        {TokenType.ERROR, DeclarationKind.ERROR},
         { TokenType.STRUCT, DeclarationKind.STRUCT },
         { TokenType.ENUM, DeclarationKind.ENUM },
         { TokenType.CONSTRUCTOR, DeclarationKind.FUNCTION },
@@ -61,7 +62,7 @@ internal class DeclarationParser(AstBuilder builder)
                 out bodyStartIndex),
             DeclarationKind.FUNCTION => ParseFunctionType(tokens, ref i, keyToken, out endIndex,
                 out bodyStartIndex),
-            DeclarationKind.CLASS or DeclarationKind.STRUCT or DeclarationKind.ENUM => ParseParent(tokens, ref i, keyToken, out endIndex,
+            DeclarationKind.CLASS or DeclarationKind.STRUCT or DeclarationKind.ENUM or DeclarationKind.ERROR => ParseParent(tokens, ref i, keyToken, out endIndex,
                 out bodyStartIndex),
             _ => throw new InvalidOperationException("Unexpected declaration kind."),
         };

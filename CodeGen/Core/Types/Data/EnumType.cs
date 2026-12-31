@@ -12,4 +12,6 @@ public class EnumType(string name, string fullName, LLVMTypeRef type, string mod
     public string ModuleName { get; } = moduleName;
     public Dictionary<string, EnumMember> Members { get; } = new();
     public TypeFlags Flags { get; init; }
+    public bool IsError { get; init; }
+
 }

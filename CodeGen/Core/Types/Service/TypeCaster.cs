@@ -28,7 +28,10 @@ public static class TypeCaster
 
         if (from is EnumType fromEnum && to is EnumType toEnum)
             return fromEnum.FullName == toEnum.FullName;
-
+        if (from is EnumType { IsError: true } && to is { IntegerBitWidth: >= 32, IsSignedInteger: true })
+        {
+            return true;
+        }
 
         if (from is RefType fromRef && to is RefType toRef)
         {
@@ -137,6 +140,14 @@ public static class TypeCaster
 
             return ctx.Fail<TypedValue>($"cannot convert '{valEnum.Name}' to '{targetEnum.Name}'",
                 DiagnosticKind.TYPE);
+        }
+
+        if (value.Type is EnumType { IsError: true } && targetType is { IntegerBitWidth: >= 32, IsSignedInteger: true })
+        {
+            if (TryCastNumericImplicit(ctx, new TypedValue(value.Value, BifyType.CreateI32(ctx)), targetType, out var res))
+            {
+                return res;
+            }
         }
         if (value.Type is RefType fromRef && targetType is RefType toRef && fromRef.Name == toRef.Name)
         {

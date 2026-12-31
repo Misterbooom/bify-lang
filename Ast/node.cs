@@ -386,7 +386,12 @@ public abstract class AstTypeDecl(Token token, AstNode nameNode, AstNode bodyNod
 
 public class AstClass(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode) : AstTypeDecl(token, nameNode, bodyNode, parentNode,flagNode);
 public class AstStruct(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode) : AstTypeDecl(token, nameNode, bodyNode, parentNode,flagNode);
-public class AstEnum(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode) : AstTypeDecl(token, nameNode, bodyNode, parentNode, flagNode);
+
+public class AstEnum(Token token, AstNode nameNode, AstNode bodyNode, AstNode parentNode, AstFlag flagNode)
+    : AstTypeDecl(token, nameNode, bodyNode, parentNode, flagNode)
+{
+    public required bool IsError { get; init; }
+}
 
 
 public class AstCast(Token token, AstNode typeNode, AstNode valueNode) : AstNode(token)

@@ -6,6 +6,7 @@ namespace BifyLang.Lexer
 
     {
         UNION,
+        ERROR,
         IS,
         VARIADIC,
         NEW,

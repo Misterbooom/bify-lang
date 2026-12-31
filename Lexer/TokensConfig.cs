@@ -13,6 +13,7 @@ namespace BifyLang.Lexer
             { "while", TokenType.WHILE },
             { "break", TokenType.BREAK },
             { "continue", TokenType.CONTINUE },
+            {"error", TokenType.ERROR},
             { "return", TokenType.RETURN },
             { "<=", TokenType.LTEQ },
             { ">=", TokenType.GTEQ },

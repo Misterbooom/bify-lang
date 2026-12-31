@@ -14,6 +14,7 @@ namespace BifyLang.CodeGen.Core.Module;
 public class EnumLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 {
     private readonly List<(EnumType? Type, AstEnum EnumNode, ModuleInfo Module)> _built = [];
+    private int _errorTag = 1;
 
     public override void Declare(ModuleInfo[] modules)
     {
@@ -68,13 +69,14 @@ public class EnumLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 
             if (_ctx.TypeRegistry.TryGetType(mangledName, out _))
             {
-                Error($"enum '{rawName}' already exists in module '{module.Name}'", DiagnosticKind.NAME,
+                Error($"type '{rawName}' already exists in module '{module.Name}'", DiagnosticKind.NAME,
                     enumNode.NameNode);
             }
 
             var enumType = new EnumType(rawName, mangledName, _ctx.Context.Int32Type, module.Name)
             {
                 Flags = flags,
+                IsError = enumNode.IsError,
             };
 
             _ctx.TypeRegistry.Register(mangledName, enumType);
@@ -87,7 +89,7 @@ public class EnumLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
         if (enumNode.BodyNode is not AstBlock block)
             return;
 
-        int nextValue = 0;
+        int nextValue = enumNode.IsError ? _errorTag : 0;
 
         foreach (var child in block.ChildNodes)
         {
@@ -121,6 +123,13 @@ public class EnumLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
             {
                 try
                 {
+                    if (enumType.IsError)
+                    {
+                        Error($"cannot assign value to error", DiagnosticKind.TYPE, assignment.Right);
+                        enumType.Members.Add(name, new EnumMember(name, 0, IsPoison: true));
+                        continue;
+                    }
+
                     if (!TryEvaluateConstant(assignment.Right, enumType, out memberValue))
                     {
                         Error($"enum member '{name}' value must be a constant integer", DiagnosticKind.TYPE,
@@ -140,6 +149,9 @@ public class EnumLayoutBuilder(CodeGenContext ctx) : LayoutBuilder(ctx)
 
             enumType.Members.Add(name, new EnumMember(name, memberValue));
         }
+
+        if (enumType.IsError)
+            _errorTag = nextValue;
     }
 
     private bool TryEvaluateConstant(AstNode valueNode, EnumType enumType, out int result)

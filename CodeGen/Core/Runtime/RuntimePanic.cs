@@ -18,10 +18,22 @@ public class RuntimePanic(CodeGenContext ctx)
 
     public void DefineRuntimeFunctions()
     {
-        LLVMTypeRef[] paramTypes = [VoidPtrType, _ctx.Context.Int32Type];
-        var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
-        var funcVal = _ctx.Module.AddFunction("__bify_panic", funcType);
-        _panic = (funcType, funcVal);
+        unsafe
+        {
+            LLVMTypeRef[] paramTypes = [VoidPtrType, _ctx.Context.Int32Type];
+            var funcType = LLVMTypeRef.CreateFunction(_ctx.Context.VoidType, paramTypes);
+            var att = "noreturn"u8;
+            fixed (byte* ptr = att)
+            {
+                sbyte* sbytePtr = (sbyte*)ptr;
+                var kind = LLVM.GetEnumAttributeKindForName(sbytePtr, 8);
+                var attr = _ctx.Context.CreateEnumAttribute(kind, 0);
+
+                var funcVal = _ctx.Module.AddFunction("__bify_panic", funcType);
+                funcVal.AddAttributeAtIndex(LLVMAttributeIndex.LLVMAttributeFunctionIndex, attr);
+                _panic = (funcType, funcVal);
+            }
+        }
     }
 
     public void EmitPanic(string message, int line)
@@ -81,7 +93,7 @@ public class RuntimePanic(CodeGenContext ctx)
     {
         var nullPtr = LLVMValueRef.CreateConstPointerNull(objPtr.TypeOf);
         var isNull = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntEQ, objPtr, nullPtr, "is_null");
-        EmitPanicIf(isNull,  "null pointer dereference", node, "panic.null_ref", "not_null");
+        EmitPanicIf(isNull, "null pointer dereference", node, "panic.null_ref", "not_null");
         return isNull;
     }
 
@@ -97,6 +109,7 @@ public class RuntimePanic(CodeGenContext ctx)
         {
             LLVM.SetGlobalConstant(globalVar, 1);
         }
+
         globalVar.Linkage = LLVMLinkage.LLVMPrivateLinkage;
         _messageGlobals[message] = globalVar;
         return globalVar;
