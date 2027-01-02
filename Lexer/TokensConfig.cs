@@ -14,6 +14,7 @@ namespace BifyLang.Lexer
             { "break", TokenType.BREAK },
             { "continue", TokenType.CONTINUE },
             { "try", TokenType.TRY },
+            { "catch", TokenType.CATCH },
             { "error", TokenType.ERROR },
             { "return", TokenType.RETURN },
             { "<=", TokenType.LTEQ },
@@ -102,6 +103,7 @@ namespace BifyLang.Lexer
             { "!", TokenType.NOT },
             { "as", TokenType.AS },
             { "is", TokenType.IS },
+            { "catch", TokenType.CATCH },
 
             { ",", TokenType.COMMA },
             //{ ".", TokenType.DOT },

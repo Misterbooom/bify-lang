@@ -16,6 +16,7 @@ namespace BifyLang.Ast
             { TokenType.DECREMENT, 15 },
 
             { TokenType.AS,        14 },
+            { TokenType.CATCH,     14 },
 
             { TokenType.POW,       13 },
 

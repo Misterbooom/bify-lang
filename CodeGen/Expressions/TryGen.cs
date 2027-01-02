@@ -13,20 +13,10 @@ public class TryGen(CodeGenContext ctx) : CodeGenBase(ctx)
     public TypedValue EmitTry(AstTry astTry, BifyType? expectedType = null)
     {
         var val = new ExpressionDispatcher(_ctx).EmitExpression(astTry.OperandNode);
-        if (val.Type is not UnionType unionType || !unionType.InnerTypes.Any(i => i is EnumType { IsError: true }))
+        if (!ValidateErrorUnion(_ctx, val, astTry, out var sliced))
         {
-            return Fail<TypedValue>($"'try' expects an error union, found '{val.Type.Name}'", DiagnosticKind.TYPE,
-                astTry.OperandNode);
+            return AbortPoison<TypedValue>();
         }
-
-        var sliced = unionType.InnerTypes.Where(i => i is not EnumType { IsError: true }).ToArray();
-
-        if (sliced.Length == 0)
-        {
-            return Fail<TypedValue>($"'try' requires a non-error type in '{unionType.Name}'", DiagnosticKind.TYPE,
-                astTry.OperandNode);
-        }
-
         var zero = LLVMValueRef.CreateConstInt(_ctx.Context.Int32Type, 0);
         var tag = _ctx.Builder.BuildExtractValue(val.Value, 0, "tag");
         var isError = _ctx.Builder.BuildICmp(LLVMIntPredicate.LLVMIntSLT, tag, zero);
@@ -34,10 +24,30 @@ public class TryGen(CodeGenContext ctx) : CodeGenBase(ctx)
         var successBlock = _ctx.FunctionEntry.Parent.AppendBasicBlock("onSuccess");
 
         _ctx.Builder.BuildCondBr(isError, errorBlock, successBlock);
-
         OnError(val, tag, errorBlock);
 
         return OnSuccess(val, tag, sliced, successBlock);
+    }
+
+    public static bool ValidateErrorUnion(CodeGenContext ctx, TypedValue val, AstNode fallbackNode,
+        out BifyType[] sliced)
+    {
+        sliced = [];
+        if (val.Type is not UnionType unionType || !unionType.InnerTypes.Any(i => i is EnumType { IsError: true }))
+        {
+            return ctx.Fail<bool>($"'try' expects an error union, found '{val.Type.Name}'", DiagnosticKind.TYPE,
+                fallbackNode);
+        }
+
+        sliced = unionType.InnerTypes.Where(i => i is not EnumType { IsError: true }).ToArray();
+
+        if (sliced.Length == 0)
+        {
+            return ctx.Fail<bool>($"'try' requires a non-error type in '{unionType.Name}'", DiagnosticKind.TYPE,
+                fallbackNode);
+        }
+
+        return true;
     }
 
     private void OnError(TypedValue val, LLVMValueRef tag, LLVMBasicBlockRef errorBlock)

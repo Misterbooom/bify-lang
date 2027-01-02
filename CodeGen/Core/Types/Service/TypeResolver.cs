@@ -329,16 +329,20 @@ public static class TypeResolver
     {
         for (var i = 0; i < types.Length; i++)
         {
-            if (types[i] is not ClassType a) continue;
-
             for (var j = i + 1; j < types.Length; j++)
             {
-                if (types[j] is not ClassType b) continue;
+                var isSub = (types[i], types[j]) switch
+                {
+                    (ClassType a, ClassType b) => a.IsSubclassOf(b) || b.IsSubclassOf(a),
+                    (EnumType { IsError: true } errA, EnumType { IsError: true } errB)
+                        => errA.IsSubErrorOf(errB) || errB.IsSubErrorOf(errA),
+                    _ => false
+                };
 
-                if (a.IsSubclassOf(b) || b.IsSubclassOf(a))
+                if (isSub)
                 {
                     if (strict)
-                        ctx.Fail($"overlapping union types '{a.Name}' and '{b.Name}'", DiagnosticKind.TYPE,
+                        ctx.Fail($"overlapping union types '{types[i].Name}' and '{types[j].Name}'", DiagnosticKind.TYPE,
                             fallBackNode);
                     else
                         return false;

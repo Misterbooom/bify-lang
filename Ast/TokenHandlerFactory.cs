@@ -15,7 +15,8 @@ internal static class TokenHandlerFactory
 
         if (builder.IsHandlingLine)
         {
-            if (TokenConfig.BinaryOperators.ContainsValue(token.Type))
+            if (TokenConfig.BinaryOperators.ContainsValue(token.Type) &&
+                !(token.Type == TokenType.CATCH && builder.Nodes.Count > 0))
             {
                 return builder.Fail<TokenHandler>(
                     "invalid expression statement",

@@ -29,6 +29,11 @@ namespace BifyLang.Ast.Handlers
 
             if (_isUnary)
             {
+                if (token.Type == TokenType.CATCH)
+                {
+                    Builder.Fail("expected expression before 'catch'", DiagnosticKind.SYNTAX, token);
+                }
+
                 Builder.TokenIndex++;
                 AstNode operand = ParsePrimary();
                 if (token.Type == TokenType.MUL)
@@ -48,6 +53,11 @@ namespace BifyLang.Ast.Handlers
             if (token.Type is TokenType.AS or TokenType.IS)
             {
                 Builder.CurrentNode = ParseTypeOperations(left, token);
+                return;
+            }
+            if (token.Type == TokenType.CATCH)
+            {
+                Builder.CurrentNode = ParseCatch(left, token);
                 return;
             }
 
@@ -93,6 +103,11 @@ namespace BifyLang.Ast.Handlers
                     left =ParseTypeOperations(left, op);
                     return left;
                 }
+                if (op.Type == TokenType.CATCH)
+                {
+                    left = ParseCatch(left, op);
+                    continue;
+                }
 
                 AstNode right = ParseRight(prec + 1);
                 left = new AstBinaryOp(op, left, right);
@@ -120,6 +135,32 @@ namespace BifyLang.Ast.Handlers
             return anchorToken.Type == TokenType.AS
                 ? new AstCast(anchorToken, typeNode, left)
                 : new AstIs(anchorToken, typeNode, left);
+        }
+
+        private AstNode ParseCatch(AstNode left, Token catchToken)
+        {
+            Token errToken = Builder.Consume(TokenType.IDENTIFIER, "expected error identifier after 'catch'");
+            AstIdentifier errorVar = new(errToken, errToken.Value);
+            Token arrowToken = Builder.Consume(TokenType.ARROW, "expected '->' after catch identifier");
+
+            if (Builder.IsAtEnd())
+            {
+                Builder.Fail("expected catch handler after '->'", DiagnosticKind.SYNTAX, arrowToken);
+            }
+
+            AstNode handlerNode;
+            if (Builder.Peek().Type == TokenType.LCUR)
+            {
+                List<Token> bodyTokens = Builder.GetBlockTokens();
+                Builder.TokenIndex++;
+                handlerNode = Builder.ParseBlock(blockTokens: bodyTokens);
+            }
+            else
+            {
+                handlerNode = ParseRight(AstConfig.Precedence[TokenType.CATCH]);
+            }
+
+            return new AstCatch(catchToken, left, errorVar, handlerNode);
         }
         private AstNode ParseParenthesizedExpression()
         {

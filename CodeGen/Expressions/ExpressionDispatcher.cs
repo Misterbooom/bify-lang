@@ -40,6 +40,7 @@ public class ExpressionDispatcher(CodeGenContext ctx) : CodeGenBase(ctx)
             AstMemberAccess astMemberAccess => new MemberAccessGen(_ctx).EmitMemberAccess(astMemberAccess),
             AstTry astTry => new TryGen(_ctx).EmitTry(astTry),
             AstIndexOperator astIndexOperator => new IndexOpGen(_ctx).EmitIndexOp(astIndexOperator),
+            AstCatch astCatch => new CatchGen(_ctx).EmitCatch(astCatch),
             _ => Fail<TypedValue>($"'{node.Token.Value}' is not an expression", DiagnosticKind.SYNTAX, node),
         };
         if ((value.IsReference || value.Type is UnionType { HasArc: true }) && node is AstCall or AstNew or AstArray)

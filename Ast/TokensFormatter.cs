@@ -12,10 +12,17 @@ namespace BifyLang.Ast
             string resolvedPath = string.IsNullOrEmpty(filePath) ? "main" : filePath;
             List<List<Token>> lines = new();
             List<Token> currentLine = new();
+            int parenDepth = 0;
+            int bracketDepth = 0;
 
             for (int tokenIndex = 0; tokenIndex < tokens.Count; tokenIndex++)
             {
                 Token token = tokens[tokenIndex];
+
+                if (token.Type == TokenType.LPAREN) parenDepth++;
+                else if (token.Type == TokenType.RPAREN && parenDepth > 0) parenDepth--;
+                else if (token.Type == TokenType.LBRACKET) bracketDepth++;
+                else if (token.Type == TokenType.RBRACKET && bracketDepth > 0) bracketDepth--;
 
                 if (token.Type == TokenType.LCUR)
                 {
@@ -26,13 +33,14 @@ namespace BifyLang.Ast
                     currentLine.Add(GetTokenOrNull(tokens, tokenIndex) ?? new Token(TokenType.RCUR, "}"));
 
                     Token? nextToken = GetTokenOrNull(tokens, tokenIndex + 1);
-                    if (nextToken != null && nextToken.Type != TokenType.ELSE)
+                    if (parenDepth == 0 && bracketDepth == 0 &&
+                        nextToken != null && nextToken.Type is not (TokenType.ELSE or TokenType.CATCH))
                     {
                         lines.Add(currentLine);
                         currentLine = new();
                     }
                 }
-                else if (token.Type == TokenType.EOL)
+                else if (parenDepth == 0 && bracketDepth == 0 && token.Type is TokenType.EOL or TokenType.SEMICOLON)
                 {
                     if (currentLine.Count > 0)
                     {
@@ -79,6 +87,7 @@ namespace BifyLang.Ast
             List<Token> currentGroup = new();
             int bracketDepth = 0;
             int parenDepth = 0;
+            int braceDepth = 0;
 
             foreach (Token token in tokens)
             {
@@ -86,8 +95,10 @@ namespace BifyLang.Ast
                 else if (token.Type == TokenType.RBRACKET && bracketDepth > 0) bracketDepth--;
                 else if (token.Type == TokenType.LPAREN) parenDepth++;
                 else if (token.Type == TokenType.RPAREN && parenDepth > 0) parenDepth--;
+                else if (token.Type == TokenType.LCUR) braceDepth++;
+                else if (token.Type == TokenType.RCUR && braceDepth > 0) braceDepth--;
 
-                if (token.Type == type && bracketDepth == 0 && parenDepth == 0)
+                if (token.Type == type && bracketDepth == 0 && parenDepth == 0 && braceDepth == 0)
                 {
                     if (currentGroup.Count > 0)
                     {

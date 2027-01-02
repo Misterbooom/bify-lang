@@ -455,3 +455,13 @@ public class AstTry(Token token, AstNode operand) : AstNode(token)
 
     protected override IEnumerable<(string Label, AstNode Node)> GetChildren()=>[("Operand: ", OperandNode)];
 }
+
+public class AstCatch(Token token, AstNode operand, AstIdentifier errorVar, AstNode handler) : AstNode(token)
+{
+    public readonly AstNode OperandNode = operand;
+    public readonly AstIdentifier ErrorVarNode = errorVar;
+    public readonly AstNode HandlerNode = handler;
+
+    protected override IEnumerable<(string Label, AstNode Node)> GetChildren() =>
+        [("Operand: ", OperandNode), ("ErrorVar: ", ErrorVarNode), ("Handler: ", HandlerNode)];
+}

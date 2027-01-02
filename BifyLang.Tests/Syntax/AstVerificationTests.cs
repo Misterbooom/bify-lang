@@ -147,4 +147,107 @@ import ""./another/file.bify"";
         var astNew = (AstNew)varDecl.AssignmentNode.Right;
         Assert.That(astNew.ValueNode, Is.InstanceOf<AstMemberAccess>());
     }
+
+    [Test]
+    public void CatchExpression_BlockCallValueChainingAndPrecedence_ProducesAstCatch()
+    {
+        string code = """
+        func main() {
+            getError() catch err -> {
+                println(err);
+            }
+            val a = getError() catch err -> 0;
+            val b = this.getError() catch err -> handle(err);
+            val c = getError() catch err -> {
+                println(err);
+                42;
+            };
+            val d = 10 + getError() catch err -> 5;
+            val e = getA() catch e1 -> getB() catch e2 -> -1;
+            println(getError() catch err -> { 1; }, 2);
+        }
+        """;
+
+        var bag = new DiagnosticBag();
+        var module = Bify.Parse(code, bag);
+        Assert.That(bag.HasErrors, Is.False,
+            string.Join("; ", bag.Diagnostics.Select(d => $"{d.Kind}: {d.Message}")));
+
+        var fn = (AstFunctionDecl)module.ChildNodes[0];
+        var stmts = fn.BlockNode.ChildNodes.Select(n => n is AstLine l ? l.Child : n).ToList();
+        Assert.That(stmts.Count, Is.EqualTo(7));
+
+        // 1. Standalone statement with block: getError() catch err -> { println(err); }
+        var stmtCatch = stmts[0] as AstCatch;
+        Assert.That(stmtCatch, Is.Not.Null);
+        Assert.That(stmtCatch!.OperandNode, Is.InstanceOf<AstCall>());
+        Assert.That(stmtCatch.ErrorVarNode.Name, Is.EqualTo("err"));
+        Assert.That(stmtCatch.HandlerNode, Is.InstanceOf<AstBlock>());
+        Assert.That(((AstBlock)stmtCatch.HandlerNode).ChildNodes.Count, Is.EqualTo(1));
+
+        // 2. Value fallback: val a = getError() catch err -> 0;
+        var catchVal = (AstCatch)((AstVarDecl)stmts[1]).AssignmentNode.Right;
+        Assert.That(catchVal.ErrorVarNode.Name, Is.EqualTo("err"));
+        Assert.That(catchVal.HandlerNode, Is.InstanceOf<AstInteger>());
+
+        // 3. Function call fallback on member call: val b = this.getError() catch err -> handle(err);
+        var catchCall = (AstCatch)((AstVarDecl)stmts[2]).AssignmentNode.Right;
+        Assert.That(catchCall.OperandNode, Is.InstanceOf<AstCall>());
+        Assert.That(catchCall.HandlerNode, Is.InstanceOf<AstCall>());
+
+        // 4. Block fallback in var decl: val c = getError() catch err -> { println(err); 42; };
+        var catchBlock = (AstCatch)((AstVarDecl)stmts[3]).AssignmentNode.Right;
+        Assert.That(catchBlock.HandlerNode, Is.InstanceOf<AstBlock>());
+        Assert.That(((AstBlock)catchBlock.HandlerNode).ChildNodes.Count, Is.EqualTo(2));
+
+        // 5. Precedence: 10 + (getError() catch err -> 5)
+        var addExpr = (AstBinaryOp)((AstVarDecl)stmts[4]).AssignmentNode.Right;
+        Assert.That(addExpr.Left, Is.InstanceOf<AstInteger>());
+        Assert.That(addExpr.Right, Is.InstanceOf<AstCatch>());
+
+        // 6. Chaining: getA() catch e1 -> (getB() catch e2 -> -1)
+        var chainedOuter = (AstCatch)((AstVarDecl)stmts[5]).AssignmentNode.Right;
+        Assert.That(chainedOuter.ErrorVarNode.Name, Is.EqualTo("e1"));
+        Assert.That(chainedOuter.HandlerNode, Is.InstanceOf<AstCatch>());
+        var chainedInner = (AstCatch)chainedOuter.HandlerNode;
+        Assert.That(chainedInner.ErrorVarNode.Name, Is.EqualTo("e2"));
+        Assert.That(chainedInner.HandlerNode, Is.InstanceOf<AstInteger>());
+        Assert.That(((AstInteger)chainedInner.HandlerNode).Value, Is.EqualTo(-1));
+
+        // 7. Block inside call argument: println(getError() catch err -> { 1; }, 2);
+        var outerCall = (AstCall)stmts[6];
+        Assert.That(outerCall.Arguments.Length, Is.EqualTo(2));
+        Assert.That(outerCall.Arguments[0], Is.InstanceOf<AstCatch>());
+    }
+
+    [Test]
+    public void CatchExpression_InvalidSyntax_ReportsSyntaxErrors()
+    {
+        string[] invalidSnippets =
+        [
+            "func main() { val a = getError() catch -> 0; }",
+            "func main() { val a = getError() catch err 0; }",
+            "func main() { val a = getError() catch err {}; }",
+            "func main() { val a = getError() catch err ->; }",
+            "func main() { val a = catch err -> 0; }",
+            "func main() { catch err -> {} }",
+        ];
+
+        foreach (string snippet in invalidSnippets)
+        {
+            var bag = new DiagnosticBag();
+            try
+            {
+                Bify.Parse(snippet, bag);
+            }
+            catch (BifyCompilationException)
+            {
+            }
+
+            Assert.That(
+                bag.Diagnostics.Any(d => d.Kind == DiagnosticKind.SYNTAX),
+                Is.True,
+                $"Expected SYNTAX error for: {snippet}");
+        }
+    }
 }
