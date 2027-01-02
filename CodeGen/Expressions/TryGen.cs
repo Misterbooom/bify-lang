@@ -35,33 +35,69 @@ public class TryGen(CodeGenContext ctx) : CodeGenBase(ctx)
 
         _ctx.Builder.BuildCondBr(isError, errorBlock, successBlock);
 
-        OnError(val, errorBlock);
-        var successType = sliced[0];
-        if (sliced.Length > 1)
-        {
-            var (_, type) = TypeResolver.CreateUnion(_ctx, sliced.ToList());
-            val = new TypedValue(val.Value, type);
-            successType = type;
-        }
+        OnError(val, tag, errorBlock);
 
-
-        return OnSuccess(val, successType, successBlock);
+        return OnSuccess(val, tag, sliced, successBlock);
     }
 
-    private void OnError(TypedValue val, LLVMBasicBlockRef errorBlock)
+    private void OnError(TypedValue val, LLVMValueRef tag, LLVMBasicBlockRef errorBlock)
     {
+        var unionType = (UnionType)val.Type;
+        var errors = unionType.InnerTypes.Where(i => i is EnumType { IsError: true }).ToList();
+        var (_, errUnion) = TypeResolver.CreateUnion(_ctx, errors);
+
         _ctx.Builder.PositionAtEnd(errorBlock);
         var scope = _ctx.CurrentScope;
         _ctx.ReleaseScopesUpTo(null);
-        val = TypeCaster.ImplicitCast(_ctx, val, _ctx.FunctionReturnType);
-        _ctx.Builder.BuildRet(val.Value);
+
+        TypedValue errVal;
+        if (_ctx.FunctionReturnType is not UnionType && errors.Count == 1)
+        {
+            var rawErr = _ctx.Builder.BuildNeg(tag, "errVal");
+            errVal = TypeCaster.ImplicitCast(_ctx, new TypedValue(rawErr, errors[0]), _ctx.FunctionReturnType);
+        }
+        else
+        {
+            var errAlloc = _ctx.BuildEntryAlloca(errUnion.Type, "errUnion");
+            var errPayload = _ctx.Builder.BuildNeg(tag, "errPayload");
+            errUnion.Clone(_ctx, errAlloc, errPayload, tag);
+            var loadedErr = _ctx.Builder.BuildLoad2(errUnion.Type, errAlloc, "loadErrUnion");
+            errVal = TypeCaster.ImplicitCast(_ctx, new TypedValue(loadedErr, errUnion), _ctx.FunctionReturnType);
+        }
+
+        _ctx.Builder.BuildRet(errVal.Value);
         _ctx.CurrentScope = scope;
     }
 
-    private TypedValue OnSuccess(TypedValue val, BifyType successType, LLVMBasicBlockRef successBlock)
+    private TypedValue OnSuccess(TypedValue val, LLVMValueRef tag, BifyType[] sliced, LLVMBasicBlockRef successBlock)
     {
+        bool wasTemp = _ctx.HeapControl.ConsumeTemp(val.Value);
+
         _ctx.Builder.PositionAtEnd(successBlock);
         successBlock.MoveAfter(_ctx.FunctionEntry.Parent.LastBasicBlock);
-        return val;
+
+        var rawPayload = _ctx.Builder.BuildExtractValue(val.Value, 1, "rawPayload");
+        var payloadBuf = _ctx.BuildEntryAlloca(rawPayload.TypeOf, "tryPayload");
+        _ctx.Builder.BuildStore(rawPayload, payloadBuf);
+
+        if (sliced.Length == 1)
+        {
+            var successType = sliced[0];
+            var loaded = _ctx.Builder.BuildLoad2(successType.Type, payloadBuf, "tryVal");
+            var singleRes = new TypedValue(loaded, successType);
+            if (wasTemp && successType.IsReference)
+                _ctx.HeapControl.TrackTemp(singleRes);
+            return singleRes;
+        }
+
+        var (_, dstUnion) = TypeResolver.CreateUnion(_ctx, sliced.ToList());
+        var dstAlloc = _ctx.BuildEntryAlloca(dstUnion.Type, "tryUnion");
+        var dstPayload = _ctx.Builder.BuildLoad2(dstUnion.Type.GetStructElementTypes()[1], payloadBuf, "slicedPayload");
+        dstUnion.Clone(_ctx, dstAlloc, dstPayload, tag);
+        var loadedUnion = _ctx.Builder.BuildLoad2(dstUnion.Type, dstAlloc, "loadTryUnion");
+        var unionRes = new TypedValue(loadedUnion, dstUnion);
+        if (wasTemp && dstUnion.HasArc)
+            _ctx.HeapControl.TrackTemp(unionRes);
+        return unionRes;
     }
 }

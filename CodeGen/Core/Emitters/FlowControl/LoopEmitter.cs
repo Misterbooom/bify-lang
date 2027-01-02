@@ -8,7 +8,8 @@ namespace BifyLang.CodeGen.Core.Emitters.FlowControl;
 
 public static class LoopEmitter
 {
-    public static void EmitCondBr(CodeGenContext ctx, AstNode condition, LLVMBasicBlockRef trueBlock, LLVMBasicBlockRef falseBlock)
+    public static void EmitCondBr(CodeGenContext ctx, AstNode condition, LLVMBasicBlockRef trueBlock,
+        LLVMBasicBlockRef falseBlock)
     {
         var condBool = BranchEmitter.EmitBoolCondition(ctx, condition);
         ctx.Builder.BuildCondBr(condBool, trueBlock, falseBlock);
@@ -26,11 +27,14 @@ public static class LoopEmitter
         if (reposition)
             ctx.Builder.PositionAtEnd(bodyBlock);
 
+
         using (ctx.EnterLoop(breakTarget, continueTarget))
-        using (ctx.EnterScope())
-            
         {
-            new StatementDispatcher(ctx).EmitBlock((AstBlock)blockNode);
+            using (ctx.EnterScope())
+
+            {
+                new StatementDispatcher(ctx).EmitBlock((AstBlock)blockNode);
+            }
         }
 
         ctx.Builder.BranchIfUnterminated(fallthroughTarget);

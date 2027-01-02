@@ -583,12 +583,13 @@ public class EnumCodeGenTests : BifyTestBase
 
         AssertCompileError("""
         error E1 { A }
-        func getMulti() -> E1 | i32 | bool {
+        error E2 { B }
+        func getE1() -> E1 | i32 {
             return 1;
         }
-        func f() -> E1 | i32 {
-            val x = try getMulti();
-            return 1;
+        func f() -> E2 | i32 {
+            val x = try getE1();
+            return x;
         }
         func main() {}
         """, DiagnosticKind.TYPE);

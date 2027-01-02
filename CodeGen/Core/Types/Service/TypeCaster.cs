@@ -14,7 +14,8 @@ public static class TypeCaster
     {
         if (from is UnionType fromUnion && to is UnionType toUnion)
         {
-            return fromUnion.Name == toUnion.Name;
+            return fromUnion.Name == toUnion.Name ||
+                   fromUnion.InnerTypes.All(t => toUnion.InnerTypes.Any(u => CanImplicitCast(t, u)));
         }
 
         if (to is UnionType unionType)
@@ -31,10 +32,7 @@ public static class TypeCaster
 
         if (from is EnumType fromEnum && to is EnumType toEnum)
             return fromEnum.FullName == toEnum.FullName || fromEnum.IsSubErrorOf(toEnum);
-        if (from is EnumType { IsError: true } && to is { IntegerBitWidth: >= 32, IsSignedInteger: true })
-        {
-            return true;
-        }
+
 
         if (from is RefType fromRef && to is RefType toRef)
         {
@@ -118,22 +116,37 @@ public static class TypeCaster
     {
         if (targetType is UnionType unionType)
         {
-            if (value.Type is UnionType valUnion && valUnion.InnerTypes.All(unionType.InnerTypes.Contains) &&
-                valUnion.Name != targetType.Name)
+            if (value.Type is UnionType valUnion)
             {
-                BifyDebug.Log($"Value of {valUnion.Name}: {value.Value}");
-                var tag = ctx.Builder.BuildExtractValue(value.Value, 0, "tag");
-                var payload = ctx.Builder.BuildExtractValue(value.Value, 1, "payload");
-                var mapped = MapTagSwitch(
-                    ctx,
-                    tag,
-                    valUnion.InnerTypes.ToDictionary(
-                        i => valUnion.TypeToTag(i),
-                        i => unionType.TypeToTag(i)));
-                var alloc = ctx.BuildEntryAlloca(targetType.Type, "mapUnion");
-                unionType.Clone(ctx, alloc, payload, mapped);
-                var newUnion = ctx.Builder.BuildLoad2(targetType.Type, alloc, "loadUnion");
-                return new TypedValue(newUnion, unionType);
+                if (valUnion.Name == targetType.Name)
+                    return value;
+
+                if (valUnion.InnerTypes.All(t => unionType.InnerTypes.Any(u => CanImplicitCast(t, u))))
+                {
+                    bool wasTemp = ctx.HeapControl.ConsumeTemp(value.Value);
+                    BifyDebug.Log($"Value of {valUnion.Name}: {value.Value}");
+                    var tag = ctx.Builder.BuildExtractValue(value.Value, 0, "tag");
+                    var payload = ctx.Builder.BuildExtractValue(value.Value, 1, "payload");
+                    var tagMap = valUnion.InnerTypes
+                        .Where(i => i is not EnumType { IsError: true })
+                        .ToDictionary(
+                            i => valUnion.TypeToTag(i),
+                            i =>
+                            {
+                                int exact = unionType.TypeToTag(i);
+                                return exact != -1
+                                    ? exact
+                                    : unionType.TypeToTag(unionType.InnerTypes.First(u => CanImplicitCast(i, u)));
+                            });
+                    var mapped = MapTagSwitch(ctx, tag, tagMap);
+                    var alloc = ctx.BuildEntryAlloca(targetType.Type, "mapUnion");
+                    unionType.Clone(ctx, alloc, payload, mapped);
+                    var newUnion = ctx.Builder.BuildLoad2(targetType.Type, alloc, "loadUnion");
+                    var widened = new TypedValue(newUnion, unionType);
+                    if (wasTemp && unionType.HasArc)
+                        ctx.HeapControl.TrackTemp(widened);
+                    return widened;
+                }
             }
 
             if (value.Type.Name == "null" &&
